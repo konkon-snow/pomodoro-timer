@@ -3,15 +3,13 @@
 (() => {
   const PHASE = { WORK: "work", SHORT: "shortBreak", LONG: "longBreak", DONE: "done" };
   const PHASE_JA = { work: "作業", shortBreak: "短い休憩", longBreak: "長い休憩", done: "完了" };
-  const DEFAULTS = { mode: "pomodoro", workMin: 25, shortMin: 5, longMin: 15, longEvery: 4, totalSets: 4, simpleMin: 25 };
+  const DEFAULTS = { workMin: 25, shortMin: 5, longMin: 15, longEvery: 4, totalSets: 4 };
   const STORE_KEY = "bartimer:settings";
   const SEG_COUNT = 20;
-  const TICK_MS = 250;
 
   const el = (id) => document.getElementById(id);
   const body = document.body;
   const timeEl = el("time");
-  const ghostEl = el("ghost");
   const barEl = el("bar");
   const phaseLabel = el("phase-label");
   const setLabel = el("set-label");
@@ -23,14 +21,13 @@
   const announcer = el("announcer");
   const themeToggle = el("theme-toggle");
   const themeLabel = el("theme-label");
-  const modePomodoroBtn = el("mode-pomodoro");
-  const modeSimpleBtn = el("mode-simple");
   const restoreBtn = el("restore");
-  const fieldsPomodoro = document.querySelector('[data-fields="pomodoro"]');
-  const fieldsSimple = document.querySelector('[data-fields="simple"]');
+  const tipsOpenBtn = el("tips-open");
+  const tipsCloseBtn = el("tips-close");
+  const tipsDialog = el("tips-dialog");
   const inputs = {
     workMin: el("set-work"), shortMin: el("set-short"), longMin: el("set-long"),
-    longEvery: el("set-every"), totalSets: el("set-total"), simpleMin: el("set-simple"),
+    longEvery: el("set-every"), totalSets: el("set-total"),
   };
 
   const segs = [];
@@ -43,7 +40,6 @@
   }
 
   let settings = loadSettings();
-  let mode = settings.mode === "simple" ? "simple" : "pomodoro";
   const state = {
     phase: PHASE.WORK,
     completedWork: 0,
@@ -54,7 +50,7 @@
     remainingMs: 0,
     endTime: 0,
   };
-  let intervalId = null;
+  let timerId = null;
   let wakeLock = null;
   let overlayTimer = null;
 
@@ -76,7 +72,6 @@
 
   // ---------- Phase model ----------
   function phaseDurationMs(phase) {
-    if (mode === "simple") return Math.max(1, settings.simpleMin) * 60000;
     const min = phase === PHASE.SHORT ? settings.shortMin
       : phase === PHASE.LONG ? settings.longMin
       : settings.workMin;
@@ -91,7 +86,7 @@
     state.remainingMs = state.totalMs;
     state.endTime = 0;
     state.running = false;
-    body.dataset.phase = mode === "simple" ? "work" : phase;
+    body.dataset.phase = phase;
     render();
     if (autoStart) start();
   }
@@ -125,7 +120,7 @@
   function toggleStart() {
     if (state.phase === PHASE.DONE) { startSession(); start(); announce("再開しました"); return; }
     if (state.running) { pause(); announce("一時停止"); }
-    else { start(); announce(`${labelFor(state.phase)}を開始`); }
+    else { start(); announce(`${PHASE_JA[state.phase]}を開始`); }
   }
   function reset() {
     if (state.phase === PHASE.DONE) { startSession(); announce("リセットしました"); return; }
@@ -133,7 +128,7 @@
     state.totalMs = state.remainingMs = phaseDurationMs(state.phase);
     state.endTime = 0;
     render();
-    announce(`${labelFor(state.phase)}をリセット`);
+    announce(`${PHASE_JA[state.phase]}をリセット`);
   }
   function skip() {
     if (state.phase === PHASE.DONE) { startSession(); return; }
@@ -141,17 +136,27 @@
     stopTicking();
     state.running = false;
     releaseWakeLock();
-    if (mode === "simple") { finishSession("計測終了"); return; }
     advance(wasRunning);
   }
 
   function startTicking() {
     stopTicking();
-    intervalId = setInterval(tick, TICK_MS);
-    tick();
+    scheduleTick();
   }
   function stopTicking() {
-    if (intervalId !== null) { clearInterval(intervalId); intervalId = null; }
+    if (timerId !== null) { clearTimeout(timerId); timerId = null; }
+  }
+  // Re-render once per visible second, realigning to the wall clock each time so the
+  // countdown advances in exact one-second steps instead of drifting on a fixed interval.
+  function scheduleTick() {
+    const endTime = state.endTime;
+    tick();
+    // completePhase() during tick() can auto-start the next phase (new endTime),
+    // which begins its own chain — bail out here to avoid double-scheduling.
+    if (!state.running || state.endTime !== endTime) return;
+    const remaining = state.endTime - Date.now();
+    const delay = remaining % 1000 || 1000;
+    timerId = setTimeout(scheduleTick, delay);
   }
   function tick() {
     const remaining = state.running ? state.endTime - Date.now() : state.remainingMs;
@@ -167,7 +172,6 @@
     renderTime(0);
     renderBar(0);
     releaseWakeLock();
-    if (mode === "simple") { finishSession("計測終了"); return; }
     advance(true);
   }
 
@@ -207,11 +211,8 @@
   }
 
   // ---------- Rendering ----------
-  const labelFor = (phase) => (mode === "simple" ? "計測" : PHASE_JA[phase]);
-
   function render() {
-    body.dataset.mode = mode;
-    phaseLabel.textContent = state.phase === PHASE.DONE ? "完了" : labelFor(state.phase);
+    phaseLabel.textContent = state.phase === PHASE.DONE ? "完了" : PHASE_JA[state.phase];
     setLabel.textContent = `SET ${Math.min(state.currentSet, settings.totalSets)} / ${settings.totalSets}`;
     const remaining = state.running ? state.endTime - Date.now() : state.remainingMs;
     renderTime(Math.max(0, remaining));
@@ -225,7 +226,6 @@
     const ss = String(totalSec % 60).padStart(2, "0");
     const str = `${mm}:${ss}`;
     timeEl.textContent = str;
-    ghostEl.textContent = str.replace(/\d/g, "8"); // unlit-segment ghost behind live digits
     updateTitle(str);
   }
 
@@ -242,7 +242,7 @@
   function updateTitle(str) {
     if (state.phase === PHASE.DONE) return;
     document.title = state.running
-      ? `${str} ・ ${labelFor(state.phase)} — BAR TIMER`
+      ? `${str} ・ ${PHASE_JA[state.phase]} — BAR TIMER`
       : "BAR TIMER — ポモドーロ・タイマー";
   }
 
@@ -317,7 +317,6 @@
     inputs.longMin.value = settings.longMin;
     inputs.longEvery.value = settings.longEvery;
     inputs.totalSets.value = settings.totalSets;
-    inputs.simpleMin.value = settings.simpleMin;
   }
   function onInputChange() {
     settings.workMin = clampInt(inputs.workMin.value, 1, 199, DEFAULTS.workMin);
@@ -325,7 +324,6 @@
     settings.longMin = clampInt(inputs.longMin.value, 1, 199, DEFAULTS.longMin);
     settings.longEvery = clampInt(inputs.longEvery.value, 1, 12, DEFAULTS.longEvery);
     settings.totalSets = clampInt(inputs.totalSets.value, 1, 20, DEFAULTS.totalSets);
-    settings.simpleMin = clampInt(inputs.simpleMin.value, 1, 199, DEFAULTS.simpleMin);
     syncInputs();
     saveSettings();
     if (!state.running && state.phase !== PHASE.DONE) {
@@ -337,7 +335,7 @@
   function restoreDefaults() {
     Object.assign(settings, {
       workMin: DEFAULTS.workMin, shortMin: DEFAULTS.shortMin, longMin: DEFAULTS.longMin,
-      longEvery: DEFAULTS.longEvery, totalSets: DEFAULTS.totalSets, simpleMin: DEFAULTS.simpleMin,
+      longEvery: DEFAULTS.longEvery, totalSets: DEFAULTS.totalSets,
     });
     syncInputs();
     saveSettings();
@@ -345,16 +343,17 @@
     announce("推奨値に戻しました");
   }
 
-  function setMode(next) {
-    if (mode === next) return;
-    mode = next;
-    settings.mode = next;
-    saveSettings();
-    modePomodoroBtn.setAttribute("aria-pressed", String(next === "pomodoro"));
-    modeSimpleBtn.setAttribute("aria-pressed", String(next === "simple"));
-    fieldsPomodoro.hidden = next !== "pomodoro";
-    fieldsSimple.hidden = next !== "simple";
-    startSession();
+  // ---------- Tips dialog ----------
+  // Safari lacks the `closedby` attribute; emulate light-dismiss by detecting backdrop clicks.
+  function wireTipsLightDismiss() {
+    if ("closedBy" in HTMLDialogElement.prototype) return;
+    tipsDialog.addEventListener("click", (e) => {
+      if (e.target !== tipsDialog) return;
+      const r = tipsDialog.getBoundingClientRect();
+      const inside = r.top <= e.clientY && e.clientY <= r.top + r.height
+        && r.left <= e.clientX && e.clientX <= r.left + r.width;
+      if (!inside) tipsDialog.close();
+    });
   }
 
   // ---------- Events ----------
@@ -364,19 +363,21 @@
     skipBtn.addEventListener("click", skip);
     themeToggle.addEventListener("click", toggleTheme);
     restoreBtn.addEventListener("click", restoreDefaults);
-    modePomodoroBtn.addEventListener("click", () => setMode("pomodoro"));
-    modeSimpleBtn.addEventListener("click", () => setMode("simple"));
+    tipsOpenBtn.addEventListener("click", () => tipsDialog.showModal());
+    tipsCloseBtn.addEventListener("click", () => tipsDialog.close());
+    wireTipsLightDismiss();
     darkMQ.addEventListener("change", applyTheme);
     Object.values(inputs).forEach((input) => input.addEventListener("change", onInputChange));
 
     document.addEventListener("visibilitychange", () => {
       if (document.visibilityState === "visible" && state.running) {
         requestWakeLock(); // Wake Lock auto-releases when hidden; re-acquire on return
-        tick();
+        startTicking();    // realign the countdown after background throttling
       }
     });
 
     document.addEventListener("keydown", (e) => {
+      if (tipsDialog.open) return; // let the modal handle its own keys (Esc closes it)
       const tag = e.target && e.target.tagName;
       if (tag && /^(INPUT|TEXTAREA|SELECT|BUTTON|SUMMARY|A)$/.test(tag)) return;
       if (e.key === " " || e.code === "Space") { e.preventDefault(); toggleStart(); }
@@ -388,11 +389,6 @@
   // ---------- Init ----------
   function init() {
     syncInputs();
-    modePomodoroBtn.setAttribute("aria-pressed", String(mode === "pomodoro"));
-    modeSimpleBtn.setAttribute("aria-pressed", String(mode === "simple"));
-    fieldsPomodoro.hidden = mode !== "pomodoro";
-    fieldsSimple.hidden = mode !== "simple";
-    body.dataset.mode = mode;
     applyTheme();
     wireEvents();
     startSession();

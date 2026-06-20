@@ -19,12 +19,8 @@
   /* Segment "off" (unlit graduation) */
   --seg-off:   light-dark(oklch(0.85 0.012 95),  oklch(0.30 0.012 250));
 
-  /* Phase accents */
-  --accent-work:  light-dark(oklch(0.515 0.175 42),  oklch(0.76 0.150 55));
-  --accent-short: light-dark(oklch(0.500 0.120 210), oklch(0.80 0.105 195));
-  --accent-long:  light-dark(oklch(0.475 0.140 155), oklch(0.82 0.130 155));
-
-  --accent: var(--accent-work);
+  /* Brand accent — fixed red matching the physical VBT20 bar (does not change per phase). */
+  --accent: light-dark(oklch(0.555 0.215 27), oklch(0.675 0.205 27));
 
   --radius: 18px;
   --gap: clamp(1.1rem, 3.2vw, 1.7rem);
@@ -38,11 +34,6 @@
 :root[data-scheme="light"] { color-scheme: light; }
 :root[data-scheme="dark"]  { color-scheme: dark; }
 
-body[data-phase="work"]      { --accent: var(--accent-work); }
-body[data-phase="shortBreak"]{ --accent: var(--accent-short); }
-body[data-phase="longBreak"] { --accent: var(--accent-long); }
-body[data-phase="done"]      { --accent: var(--accent-long); }
-
 * { box-sizing: border-box; }
 
 /* Author `display` rules would otherwise defeat the [hidden] attribute. */
@@ -55,9 +46,12 @@ body {
   min-height: 100svh;
   display: grid;
   grid-template-rows: 1fr auto;
-  place-items: center;
+  /* Pin the card to the top of its row so expanding the settings panel grows the card
+     downward instead of shifting the timer readout (which centering would otherwise do). */
+  align-items: start;
+  justify-items: center;
   gap: 1.5rem;
-  padding: clamp(1rem, 4vw, 2.5rem);
+  padding: clamp(1.5rem, 5vw, 3rem) clamp(1rem, 4vw, 2.5rem);
   font-family: var(--font-ui);
   color: var(--text);
   background:
@@ -134,31 +128,6 @@ body {
 
 .head__controls { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
 
-.segmented {
-  display: inline-flex;
-  padding: 3px;
-  border: 1px solid var(--border-soft);
-  border-radius: 999px;
-  background: var(--bg);
-}
-.segmented__btn {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  color: var(--text-dim);
-  font: inherit;
-  font-size: 0.78rem;
-  letter-spacing: 0.04em;
-  padding: 0.34rem 0.8rem;
-  border-radius: 999px;
-  cursor: pointer;
-  transition: color 0.2s ease, background 0.2s ease;
-}
-.segmented__btn[aria-pressed="true"] {
-  color: light-dark(white, oklch(0.16 0.01 250));
-  background: var(--accent);
-}
-
 .iconbtn {
   appearance: none;
   display: inline-flex;
@@ -198,12 +167,9 @@ body {
 .status__phase { color: var(--accent); font-weight: 700; transition: color 0.4s ease; }
 .status__sep { color: var(--text-dim); }
 .status__set { color: var(--text-dim); font-variant-numeric: tabular-nums; }
-body[data-mode="simple"] .status__sep,
-body[data-mode="simple"] .status__set { display: none; }
 
-/* ---------- LCD readout with ghost segments ---------- */
+/* ---------- LCD readout ---------- */
 .readout {
-  position: relative;
   display: grid;
   place-items: center;
   font-family: var(--font-mono);
@@ -214,17 +180,12 @@ body[data-mode="simple"] .status__set { display: none; }
   letter-spacing: 0.02em;
   padding-block: 0.4rem;
 }
-.readout__ghost,
-.readout__value { grid-area: 1 / 1; }
-.readout__ghost { color: var(--seg-off); opacity: 0.55; }
 .readout__value {
-  /* Resolve from the per-phase --accent here so the readout recolors with the phase.
-     Brighten toward white for the "lit" look in dark mode. */
+  /* Brighten toward white for the "lit" LCD look in dark mode. */
   color: light-dark(var(--accent), color-mix(in oklab, var(--accent) 82%, white));
   text-shadow:
     0 0 0.4em color-mix(in oklab, var(--accent) 55%, transparent),
     0 0 1.4em color-mix(in oklab, var(--accent) 30%, transparent);
-  transition: color 0.4s ease, text-shadow 0.4s ease;
 }
 
 /* ---------- 20-segment bar ---------- */
@@ -258,33 +219,15 @@ body[data-mode="simple"] .status__set { display: none; }
   50%      { opacity: calc(var(--fill, 1) * 0.45); }
 }
 
-.bar__scale {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-top: -0.6rem;
-  font-size: 0.62rem;
-  letter-spacing: 0.18em;
-  color: var(--text-dim);
-}
-.bar__scale-mid {
-  flex: 1;
-  height: 1px;
-  margin: 0 0.7rem;
-  background: repeating-linear-gradient(to right,
-    var(--border-soft) 0 1px, transparent 1px 5%);
-}
-
 /* ---------- Controls ---------- */
+/* 開始ボタンを1行目に全幅、リセット/スキップを2行目に2分割で並べる。 */
 .controls {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 0.7rem;
-  flex-wrap: wrap;
 }
 .btn {
   appearance: none;
-  flex: 1;
-  min-width: 6.5rem;
   font: inherit;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -299,7 +242,7 @@ body[data-mode="simple"] .status__set { display: none; }
 .btn:hover { border-color: var(--accent); }
 .btn:active { transform: translateY(1px); }
 .btn--primary {
-  flex: 2 1 12rem;
+  grid-column: 1 / -1;
   border-color: transparent;
   background: var(--accent);
   color: light-dark(white, oklch(0.16 0.01 250));
@@ -307,10 +250,15 @@ body[data-mode="simple"] .status__set { display: none; }
 }
 .btn--primary:hover { border-color: transparent; filter: brightness(1.05); }
 .btn--ghost {
-  flex: 0 0 auto;
   background: transparent;
   color: var(--text-dim);
   font-weight: 500;
+}
+/* 「推奨値に戻す」を右寄せ（親 .panel__body は block なので auto マージン＋内容幅で寄せる）。 */
+#restore {
+  display: block;
+  width: fit-content;
+  margin-inline-start: auto;
 }
 
 /* ---------- Panels (settings / tips) ---------- */
@@ -373,6 +321,51 @@ body[data-mode="simple"] .status__set { display: none; }
   border-radius: 0 8px 8px 0;
 }
 
+/* ---------- Tips trigger + dialog ---------- */
+.panel__trigger {
+  appearance: none;
+  width: 100%;
+  text-align: start;
+  border: 0;
+  border-top: 1px solid var(--border-soft);
+  background: transparent;
+  cursor: pointer;
+  padding: 0.9rem 0 0.5rem;
+  font: inherit;
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+  transition: color 0.2s ease;
+}
+.panel__trigger:hover { color: var(--text); }
+
+.dialog {
+  width: min(92vw, 30rem);
+  max-height: 85vh;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 24px 60px -28px light-dark(oklch(0.3 0.02 260 / 0.4), oklch(0 0 0 / 0.7));
+}
+.dialog::backdrop {
+  background: light-dark(oklch(0.3 0.02 260 / 0.35), oklch(0 0 0 / 0.55));
+  backdrop-filter: blur(2px);
+}
+.dialog__body { padding: clamp(1.4rem, 5vw, 2rem); }
+.dialog__title {
+  margin: 0 0 0.9rem;
+  font-size: 1rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--text);
+}
+.dialog__close {
+  margin-top: 0.4rem;
+  border: 1px solid var(--border);
+}
+
 /* ---------- Footer ---------- */
 .credit {
   position: relative;
@@ -428,6 +421,4 @@ body[data-mode="simple"] .status__set { display: none; }
 /* ---------- Narrow screens ---------- */
 @media (max-width: 380px) {
   .instrument__head { gap: 0.6rem; }
-  .controls .btn { min-width: 100%; }
-  .btn--ghost { min-width: auto; }
 }
