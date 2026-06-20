@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="ポモドーロ・テクニック実践用のビジュアルバータイマー。20分割バーで残り時間を可視化します。">
+  <title>BAR TIMER — ポモドーロ・タイマー</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2321222b'/%3E%3Crect x='6' y='9' width='4' height='14' rx='1.5' fill='%23f0a24a'/%3E%3Crect x='13' y='9' width='4' height='14' rx='1.5' fill='%23f0a24a'/%3E%3Crect x='20' y='9' width='4' height='14' rx='1.5' fill='%23f0a24a' opacity='0.35'/%3E%3C/svg%3E">
+
+  <!-- Pinned color-scheme は描画前に反映して FOUC を防ぐ（module/defer 不可） -->
+  <script>
+    {
+      const pinned = localStorage.getItem("color-scheme");
+      if (pinned === "light" || pinned === "dark") {
+        document.documentElement.dataset.scheme = pinned;
+        document.querySelector('meta[name="color-scheme"]').content = pinned;
+      }
+    }
+  </script>
+
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body data-phase="work" data-mode="pomodoro">
+  <div class="grain" aria-hidden="true"></div>
+
+  <main class="instrument" id="content">
+    <header class="instrument__head">
+      <h1 class="brand">
+        <span class="brand__mark" aria-hidden="true"></span>
+        <span class="brand__name">BAR<span class="brand__thin">TIMER</span></span>
+      </h1>
+
+      <div class="head__controls">
+        <div class="segmented" role="group" aria-label="計測モード">
+          <button type="button" class="segmented__btn" id="mode-pomodoro" aria-pressed="true">ポモドーロ</button>
+          <button type="button" class="segmented__btn" id="mode-simple" aria-pressed="false">通常計測</button>
+        </div>
+        <button type="button" class="iconbtn" id="theme-toggle" aria-label="テーマ切替">
+          <span class="iconbtn__label" id="theme-label">自動</span>
+        </button>
+      </div>
+    </header>
+
+    <p class="status" id="status">
+      <span class="status__phase" id="phase-label">作業</span>
+      <span class="status__sep" aria-hidden="true">/</span>
+      <span class="status__set" id="set-label">SET 1 / 4</span>
+    </p>
+
+    <div class="readout" aria-hidden="true">
+      <span class="readout__ghost" id="ghost">88:88</span>
+      <span class="readout__value" id="time">25:00</span>
+    </div>
+
+    <div class="bar" id="bar" role="img" aria-label="残り時間バー"></div>
+    <div class="bar__scale" aria-hidden="true">
+      <span>0</span><span class="bar__scale-mid"></span><span>満</span>
+    </div>
+
+    <div class="controls">
+      <button type="button" class="btn btn--primary" id="start">開始</button>
+      <button type="button" class="btn" id="reset">リセット</button>
+      <button type="button" class="btn" id="skip">スキップ</button>
+    </div>
+
+    <details class="panel" id="settings">
+      <summary class="panel__summary">設定</summary>
+      <div class="panel__body">
+        <div class="fields" data-fields="pomodoro">
+          <label class="field">
+            <span class="field__label">作業（分）</span>
+            <input class="field__input" id="set-work" type="number" inputmode="numeric" min="1" max="199" step="1" value="25">
+          </label>
+          <label class="field">
+            <span class="field__label">短い休憩（分）</span>
+            <input class="field__input" id="set-short" type="number" inputmode="numeric" min="1" max="199" step="1" value="5">
+          </label>
+          <label class="field">
+            <span class="field__label">長い休憩（分）</span>
+            <input class="field__input" id="set-long" type="number" inputmode="numeric" min="1" max="199" step="1" value="15">
+          </label>
+          <label class="field">
+            <span class="field__label">長休憩までのセット数</span>
+            <input class="field__input" id="set-every" type="number" inputmode="numeric" min="1" max="12" step="1" value="4">
+          </label>
+          <label class="field">
+            <span class="field__label">総セット数</span>
+            <input class="field__input" id="set-total" type="number" inputmode="numeric" min="1" max="20" step="1" value="4">
+          </label>
+        </div>
+        <div class="fields" data-fields="simple" hidden>
+          <label class="field">
+            <span class="field__label">通常計測（分）</span>
+            <input class="field__input" id="set-simple" type="number" inputmode="numeric" min="1" max="199" step="1" value="25">
+          </label>
+        </div>
+        <button type="button" class="btn btn--ghost" id="restore">推奨値に戻す</button>
+      </div>
+    </details>
+
+    <details class="panel panel--tips">
+      <summary class="panel__summary">ポモドーロ・テクニックとは？</summary>
+      <div class="panel__body tips">
+        <p>1980 年代に Francesco Cirillo が考案した時間管理術。<strong>25 分の集中作業</strong>と<strong>5 分の短い休憩</strong>を 1 セットとし、これを繰り返します。1 回の作業（25 分）を「1 ポモドーロ」と呼びます。</p>
+        <p><strong>4 セットごとに 15〜30 分の長い休憩</strong>を取り、深く回復させるのが基本リズムです。</p>
+        <p class="tips__rec">推奨初期値：作業 25 分 / 短い休憩 5 分 / 長い休憩 15 分 / 4 セットごとに長休憩。設定を変えても、この値には「推奨値に戻す」で戻せます。</p>
+      </div>
+    </details>
+  </main>
+
+  <footer class="credit">
+    <span>ビジュアルバータイマー風ポモドーロ・タイマー</span>
+  </footer>
+
+  <!-- フェーズ完了の告知（時間に敏感なため assertive） -->
+  <div class="overlay" id="overlay" role="alert" aria-live="assertive" hidden>
+    <span class="overlay__text" id="overlay-text"></span>
+  </div>
+
+  <!-- 開始/一時停止/フェーズ移行などの状態告知（毎秒のカウントは読み上げない） -->
+  <div class="visually-hidden" aria-live="polite" id="announcer"></div>
+
+  <script src="./app.js" defer></script>
+</body>
+</html>

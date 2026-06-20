@@ -1,0 +1,433 @@
+/* ============================================================
+   BAR TIMER — instrument-style Pomodoro timer
+   ============================================================ */
+
+:root {
+  color-scheme: light dark;
+
+  /* Surfaces */
+  --bg:        light-dark(oklch(0.95 0.010 95),  oklch(0.165 0.012 250));
+  --bg-edge:   light-dark(oklch(0.90 0.014 95),  oklch(0.115 0.012 250));
+  --surface:   light-dark(oklch(0.99 0.006 95),  oklch(0.205 0.013 250));
+  --border:    light-dark(oklch(0.83 0.018 95),  oklch(0.32 0.018 250));
+  --border-soft: light-dark(oklch(0.88 0.012 95), oklch(0.26 0.014 250));
+
+  /* Text */
+  --text:      light-dark(oklch(0.26 0.020 260), oklch(0.94 0.008 250));
+  --text-dim:  light-dark(oklch(0.47 0.020 260), oklch(0.66 0.012 250));
+
+  /* Segment "off" (unlit graduation) */
+  --seg-off:   light-dark(oklch(0.85 0.012 95),  oklch(0.30 0.012 250));
+
+  /* Phase accents */
+  --accent-work:  light-dark(oklch(0.515 0.175 42),  oklch(0.76 0.150 55));
+  --accent-short: light-dark(oklch(0.500 0.120 210), oklch(0.80 0.105 195));
+  --accent-long:  light-dark(oklch(0.475 0.140 155), oklch(0.82 0.130 155));
+
+  --accent: var(--accent-work);
+
+  --radius: 18px;
+  --gap: clamp(1.1rem, 3.2vw, 1.7rem);
+
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Code", "DejaVu Sans Mono", Menlo, Consolas, monospace;
+  --font-ui: "Hiragino Kaku Gothic ProN", "Hiragino Sans", "Yu Gothic", "Noto Sans JP", system-ui, -apple-system, sans-serif;
+}
+
+/* Default follows the system; the toggle pins a scheme via [data-scheme] on <html>.
+   Driving color-scheme from CSS (not just the meta) keeps light-dark() authoritative. */
+:root[data-scheme="light"] { color-scheme: light; }
+:root[data-scheme="dark"]  { color-scheme: dark; }
+
+body[data-phase="work"]      { --accent: var(--accent-work); }
+body[data-phase="shortBreak"]{ --accent: var(--accent-short); }
+body[data-phase="longBreak"] { --accent: var(--accent-long); }
+body[data-phase="done"]      { --accent: var(--accent-long); }
+
+* { box-sizing: border-box; }
+
+/* Author `display` rules would otherwise defeat the [hidden] attribute. */
+[hidden] { display: none !important; }
+
+html, body { height: 100%; }
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  display: grid;
+  grid-template-rows: 1fr auto;
+  place-items: center;
+  gap: 1.5rem;
+  padding: clamp(1rem, 4vw, 2.5rem);
+  font-family: var(--font-ui);
+  color: var(--text);
+  background:
+    radial-gradient(120% 90% at 50% 0%, transparent 40%, var(--bg-edge) 100%),
+    var(--bg);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+/* Fine film grain for depth (purely decorative). */
+.grain {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  opacity: 0.5;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.4'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) { .grain { opacity: 0.7; } }
+
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important; height: 1px !important;
+  margin: -1px !important; padding: 0 !important; border: 0 !important;
+  white-space: nowrap !important;
+}
+
+/* ---------- Instrument card ---------- */
+.instrument {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 560px);
+  display: flex;
+  flex-direction: column;
+  gap: var(--gap);
+  padding: clamp(1.4rem, 5vw, 2.4rem);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow:
+    0 1px 0 light-dark(oklch(1 0 0 / 0.6), oklch(1 0 0 / 0.04)) inset,
+    0 24px 60px -28px light-dark(oklch(0.3 0.02 260 / 0.4), oklch(0 0 0 / 0.7));
+}
+
+/* ---------- Header ---------- */
+.instrument__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  flex-wrap: wrap;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+}
+.brand__mark {
+  width: 0.7rem; height: 0.7rem;
+  border-radius: 2px;
+  background: var(--accent);
+  box-shadow: 0 0 10px color-mix(in oklab, var(--accent) 70%, transparent);
+  transition: background 0.4s ease, box-shadow 0.4s ease;
+}
+.brand__thin { font-weight: 300; color: var(--text-dim); margin-left: 0.12em; }
+
+.head__controls { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+
+.segmented {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--border-soft);
+  border-radius: 999px;
+  background: var(--bg);
+}
+.segmented__btn {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.78rem;
+  letter-spacing: 0.04em;
+  padding: 0.34rem 0.8rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+.segmented__btn[aria-pressed="true"] {
+  color: light-dark(white, oklch(0.16 0.01 250));
+  background: var(--accent);
+}
+
+.iconbtn {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--border-soft);
+  background: var(--bg);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 0.74rem;
+  letter-spacing: 0.04em;
+  padding: 0.4rem 0.7rem;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: color 0.2s ease, border-color 0.2s ease;
+}
+.iconbtn::before {
+  content: "";
+  width: 0.62rem; height: 0.62rem;
+  border-radius: 50%;
+  border: 1.5px solid currentColor;
+  background:
+    linear-gradient(to right, currentColor 0 50%, transparent 50% 100%);
+}
+.iconbtn:hover { color: var(--text); border-color: var(--border); }
+
+/* ---------- Status line ---------- */
+.status {
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: 0.6rem;
+  font-size: 0.82rem;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.status__phase { color: var(--accent); font-weight: 700; transition: color 0.4s ease; }
+.status__sep { color: var(--text-dim); }
+.status__set { color: var(--text-dim); font-variant-numeric: tabular-nums; }
+body[data-mode="simple"] .status__sep,
+body[data-mode="simple"] .status__set { display: none; }
+
+/* ---------- LCD readout with ghost segments ---------- */
+.readout {
+  position: relative;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-mono);
+  font-weight: 700;
+  font-size: clamp(3.4rem, 17vw, 8rem);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+  padding-block: 0.4rem;
+}
+.readout__ghost,
+.readout__value { grid-area: 1 / 1; }
+.readout__ghost { color: var(--seg-off); opacity: 0.55; }
+.readout__value {
+  /* Resolve from the per-phase --accent here so the readout recolors with the phase.
+     Brighten toward white for the "lit" look in dark mode. */
+  color: light-dark(var(--accent), color-mix(in oklab, var(--accent) 82%, white));
+  text-shadow:
+    0 0 0.4em color-mix(in oklab, var(--accent) 55%, transparent),
+    0 0 1.4em color-mix(in oklab, var(--accent) 30%, transparent);
+  transition: color 0.4s ease, text-shadow 0.4s ease;
+}
+
+/* ---------- 20-segment bar ---------- */
+.bar {
+  display: flex;
+  gap: clamp(2px, 0.9vw, 5px);
+  height: clamp(46px, 12vw, 78px);
+}
+.seg {
+  flex: 1;
+  border-radius: 3px;
+  background: var(--seg-off);
+  overflow: hidden;
+  position: relative;
+}
+.seg__fill {
+  position: absolute;
+  inset: 0;
+  display: block;
+  background: var(--accent);
+  opacity: var(--fill, 0);
+  box-shadow:
+    0 0 8px color-mix(in oklab, var(--accent) 55%, transparent),
+    0 0 2px color-mix(in oklab, var(--accent) 80%, transparent) inset;
+  transition: opacity 0.24s linear, background 0.4s ease;
+}
+.seg.is-active .seg__fill { animation: breathe 1.8s ease-in-out infinite; }
+
+@keyframes breathe {
+  0%, 100% { opacity: var(--fill, 1); }
+  50%      { opacity: calc(var(--fill, 1) * 0.45); }
+}
+
+.bar__scale {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: -0.6rem;
+  font-size: 0.62rem;
+  letter-spacing: 0.18em;
+  color: var(--text-dim);
+}
+.bar__scale-mid {
+  flex: 1;
+  height: 1px;
+  margin: 0 0.7rem;
+  background: repeating-linear-gradient(to right,
+    var(--border-soft) 0 1px, transparent 1px 5%);
+}
+
+/* ---------- Controls ---------- */
+.controls {
+  display: flex;
+  gap: 0.7rem;
+  flex-wrap: wrap;
+}
+.btn {
+  appearance: none;
+  flex: 1;
+  min-width: 6.5rem;
+  font: inherit;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  padding: 0.85rem 1rem;
+  border-radius: 12px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+  cursor: pointer;
+  transition: transform 0.08s ease, border-color 0.2s ease, background 0.2s ease;
+}
+.btn:hover { border-color: var(--accent); }
+.btn:active { transform: translateY(1px); }
+.btn--primary {
+  flex: 2 1 12rem;
+  border-color: transparent;
+  background: var(--accent);
+  color: light-dark(white, oklch(0.16 0.01 250));
+  box-shadow: 0 8px 24px -12px color-mix(in oklab, var(--accent) 80%, transparent);
+}
+.btn--primary:hover { border-color: transparent; filter: brightness(1.05); }
+.btn--ghost {
+  flex: 0 0 auto;
+  background: transparent;
+  color: var(--text-dim);
+  font-weight: 500;
+}
+
+/* ---------- Panels (settings / tips) ---------- */
+.panel {
+  border-top: 1px solid var(--border-soft);
+  padding-top: 0.4rem;
+}
+.panel__summary {
+  cursor: pointer;
+  list-style: none;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0;
+  font-size: 0.82rem;
+  letter-spacing: 0.06em;
+  color: var(--text-dim);
+}
+.panel__summary::-webkit-details-marker { display: none; }
+.panel__summary::before {
+  content: "";
+  width: 0.5rem; height: 0.5rem;
+  border-right: 1.5px solid currentColor;
+  border-bottom: 1.5px solid currentColor;
+  rotate: -45deg;
+  transition: rotate 0.2s ease;
+}
+.panel[open] > .panel__summary::before { rotate: 45deg; }
+.panel__summary:hover { color: var(--text); }
+
+.panel__body { padding: 0.5rem 0 1rem; }
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+  gap: 0.8rem;
+  margin-bottom: 1rem;
+}
+.field { display: flex; flex-direction: column; gap: 0.3rem; }
+.field__label { font-size: 0.72rem; color: var(--text-dim); letter-spacing: 0.02em; }
+.field__input {
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  padding: 0.55rem 0.7rem;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--text);
+}
+.field__input:hover { border-color: var(--border); }
+
+.tips { color: var(--text-dim); font-size: 0.86rem; line-height: 1.7; max-width: 46ch; }
+.tips p { margin: 0 0 0.7rem; }
+.tips strong { color: var(--text); font-weight: 600; }
+.tips__rec {
+  margin-top: 0.8rem;
+  padding: 0.7rem 0.85rem;
+  border-left: 2px solid var(--accent);
+  background: color-mix(in oklab, var(--accent) 8%, transparent);
+  border-radius: 0 8px 8px 0;
+}
+
+/* ---------- Footer ---------- */
+.credit {
+  position: relative;
+  z-index: 1;
+  font-size: 0.7rem;
+  letter-spacing: 0.08em;
+  color: var(--text-dim);
+}
+
+/* ---------- Completion overlay ---------- */
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  display: grid;
+  place-items: center;
+  background: color-mix(in oklab, var(--accent) 22%, var(--bg));
+  animation: flash 0.9s ease-out;
+}
+.overlay__text {
+  font-family: var(--font-ui);
+  font-size: clamp(1.6rem, 7vw, 3rem);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: var(--text);
+  text-align: center;
+  padding: 1rem;
+}
+@keyframes flash {
+  0%   { opacity: 0; }
+  18%  { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ---------- Focus ---------- */
+:where(button, input, summary, a):focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+/* ---------- Reduced motion ---------- */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
+  .overlay { animation: none; opacity: 1; }
+  .seg.is-active .seg__fill { animation: none; }
+}
+
+/* ---------- Narrow screens ---------- */
+@media (max-width: 380px) {
+  .instrument__head { gap: 0.6rem; }
+  .controls .btn { min-width: 100%; }
+  .btn--ghost { min-width: auto; }
+}
