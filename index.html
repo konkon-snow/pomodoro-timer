@@ -4,9 +4,9 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
-  <meta name="description" content="ポモドーロ・テクニック実践用のビジュアルバータイマー。20分割バーで残り時間を可視化します。">
-  <title>BAR TIMER — ポモドーロ・タイマー</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2321222b'/%3E%3Crect x='6' y='9' width='4' height='14' rx='1.5' fill='%23e8392f'/%3E%3Crect x='13' y='9' width='4' height='14' rx='1.5' fill='%23e8392f'/%3E%3Crect x='20' y='9' width='4' height='14' rx='1.5' fill='%23e8392f' opacity='0.35'/%3E%3C/svg%3E">
+  <meta name="description" content="ポモドーロ・テクニック実践用のビジュアルバータイマー。20分割の4色バーで残り時間を可視化します。">
+  <title>ポモドーロ・タイマー</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2321222b'/%3E%3Crect x='5' y='8' width='4' height='16' rx='1.5' fill='%2342b883'/%3E%3Crect x='12' y='8' width='4' height='16' rx='1.5' fill='%23e8c33a'/%3E%3Crect x='19' y='8' width='4' height='16' rx='1.5' fill='%23e8893a'/%3E%3Crect x='26' y='8' width='4' height='16' rx='1.5' fill='%23e8392f'/%3E%3C/svg%3E">
 
   <!-- Pinned color-scheme は描画前に反映して FOUC を防ぐ（module/defer 不可） -->
   <script>
@@ -18,6 +18,19 @@
       }
     }
   </script>
+
+  <!-- Critical CSS: バンドル CSS の適用前でも背景・配色を確定し、未スタイル/ライトの一瞬表示を防ぐ -->
+  <style>
+    :root { color-scheme: light dark; }
+    :root[data-scheme="light"] { color-scheme: light; }
+    :root[data-scheme="dark"] { color-scheme: dark; }
+    html, body { height: 100%; }
+    body {
+      margin: 0;
+      min-height: 100svh;
+      background: light-dark(oklch(0.96 0.008 95), oklch(0.16 0.010 250));
+    }
+  </style>
 </head>
 <body data-phase="work">
   <div class="grain" aria-hidden="true"></div>
@@ -26,7 +39,7 @@
     <header class="instrument__head">
       <h1 class="brand">
         <span class="brand__mark" aria-hidden="true"></span>
-        <span class="brand__name">BAR<span class="brand__thin">TIMER</span></span>
+        <span class="brand__name">ポモドーロ・タイマー</span>
       </h1>
 
       <div class="head__controls">
@@ -38,20 +51,27 @@
 
     <p class="status" id="status">
       <span class="status__phase" id="phase-label">作業</span>
-      <span class="status__sep" aria-hidden="true">/</span>
       <span class="status__set" id="set-label">SET 1 / 4</span>
     </p>
 
     <div class="readout" aria-hidden="true">
-      <span class="readout__value" id="time">25:00</span>
+      <span class="readout__value">
+        <span id="time-mm">25</span><span class="readout__colon">:</span><span id="time-ss">00</span>
+      </span>
     </div>
 
     <div class="bar" id="bar" role="img" aria-label="残り時間バー"></div>
 
     <div class="controls">
-      <button type="button" class="btn btn--primary" id="start">開始</button>
-      <button type="button" class="btn" id="reset">リセット</button>
-      <button type="button" class="btn" id="skip">スキップ</button>
+      <button type="button" class="btn btn--primary" id="start">
+        <span class="btn__icon" id="start-icon" aria-hidden="true"></span><span class="btn__label" id="start-label">開始</span>
+      </button>
+      <button type="button" class="btn" id="reset">
+        <span class="btn__icon" aria-hidden="true"><svg class="icon" viewBox="0 0 512 512"><path fill="currentColor" d="M125.7 160l50.3 0c17.7 0 32 14.3 32 32s-14.3 32-32 32L48 224c-17.7 0-32-14.3-32-32L16 64c0-17.7 14.3-32 32-32s32 14.3 32 32l0 51.2L97.6 97.6c87.5-87.5 229.3-87.5 316.8 0s87.5 229.3 0 316.8s-229.3 87.5-316.8 0c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0c62.5 62.5 163.8 62.5 226.3 0s62.5-163.8 0-226.3s-163.8-62.5-226.3 0L125.7 160z"/></svg></span><span class="btn__label">リセット</span>
+      </button>
+      <button type="button" class="btn" id="skip">
+        <span class="btn__icon" aria-hidden="true"><svg class="icon" viewBox="0 0 320 512"><path fill="currentColor" d="M52.5 440.6c-9.5 7.9-22.8 9.7-34.1 4.4S0 428.4 0 416L0 96C0 83.6 7.2 72.3 18.4 67s24.5-3.6 34.1 4.4l192 160L256 241l0-145c0-17.7 14.3-32 32-32s32 14.3 32 32l0 320c0 17.7-14.3 32-32 32s-32-14.3-32-32l0-145-11.5 9.6-192 160z"/></svg></span><span class="btn__label">スキップ</span>
+      </button>
     </div>
 
     <details class="panel" id="settings">
@@ -97,10 +117,6 @@
       </div>
     </dialog>
   </main>
-
-  <footer class="credit">
-    <span>ビジュアルバータイマー風ポモドーロ・タイマー</span>
-  </footer>
 
   <!-- フェーズ完了の告知（時間に敏感なため assertive） -->
   <div class="overlay" id="overlay" role="alert" aria-live="assertive" hidden>
