@@ -1,0 +1,16 @@
+services:
+  app:
+    build: .
+    ports:
+      - "5173:5173"
+    environment:
+      # pnpm の store はボリュームに置く。バインドマウント(/app)上だと
+      # macOS で小ファイル I/O が激遅になり install がストールするため。
+      - npm_config_store_dir=/pnpm-store
+    volumes:
+      - .:/app
+      - node_modules:/app/node_modules # ホストに node_modules を出さない
+      - pnpm-store:/pnpm-store
+volumes:
+  node_modules:
+  pnpm-store:

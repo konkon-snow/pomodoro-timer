@@ -1,3 +1,10 @@
 .DS_Store
 .playwright-mcp/
 .claude/
+
+# Node / Vite
+node_modules/
+dist/
+.vite/
+*.local
+pnpm-debug.log*
