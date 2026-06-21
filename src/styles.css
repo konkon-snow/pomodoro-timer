@@ -23,11 +23,12 @@
   --accent:    light-dark(oklch(0.30 0.018 260), oklch(0.92 0.010 250));
   --on-accent: light-dark(oklch(0.99 0 0),       oklch(0.18 0.012 260));
 
-  /* VBT20 4-color graduation: green → yellow → orange → red (red as time runs low). */
-  --bar-green:  light-dark(oklch(0.68 0.16 150), oklch(0.76 0.16 150));
-  --bar-yellow: light-dark(oklch(0.79 0.15 92),  oklch(0.85 0.15 92));
-  --bar-orange: light-dark(oklch(0.71 0.17 55),  oklch(0.78 0.16 55));
-  --bar-red:    light-dark(oklch(0.60 0.21 27),  oklch(0.68 0.21 27));
+  /* VBT20 4-color graduation (real device), left→right: red → yellow → green → blue.
+     The bar empties right→left, so the red (left) end stays lit as time runs low. */
+  --bar-red:    light-dark(oklch(0.625 0.235 27),  oklch(0.685 0.225 27));
+  --bar-yellow: light-dark(oklch(0.83 0.165 92),   oklch(0.87 0.17 95));
+  --bar-green:  light-dark(oklch(0.73 0.19 150),   oklch(0.79 0.19 150));
+  --bar-blue:   light-dark(oklch(0.58 0.18 255),   oklch(0.66 0.185 255));
 
   --radius: 18px;
   --gap: clamp(1.1rem, 3.2vw, 1.7rem);
@@ -52,9 +53,9 @@ body {
   min-height: 100svh;
   display: grid;
   grid-template-rows: 1fr auto;
-  /* Pin the card to the top so expanding the settings panel grows the card downward
-     instead of shifting the timer readout. */
-  align-items: start;
+  /* Center the card vertically; `safe` falls back to start so a tall expanded settings
+     panel is never clipped at the top (the page scrolls instead). */
+  align-items: safe center;
   justify-items: center;
   padding: clamp(1.5rem, 5vw, 3rem) clamp(1rem, 4vw, 2.5rem);
   font-family: var(--font-ui);
@@ -136,10 +137,10 @@ body {
   border-radius: 2px;
   background: linear-gradient(
     to bottom,
-    var(--bar-green) 0 25%,
+    var(--bar-red) 0 25%,
     var(--bar-yellow) 25% 50%,
-    var(--bar-orange) 50% 75%,
-    var(--bar-red) 75% 100%
+    var(--bar-green) 50% 75%,
+    var(--bar-blue) 75% 100%
   );
 }
 
@@ -236,10 +237,8 @@ body.is-running .readout__colon { animation: colon-blink 1s step-end infinite; }
   opacity: var(--fill, 0);
   transition: opacity 0.24s linear;
 }
-.seg:nth-child(-n+5)                  { --seg-color: var(--bar-green); }
-.seg:nth-child(n+6):nth-child(-n+10)  { --seg-color: var(--bar-yellow); }
-.seg:nth-child(n+11):nth-child(-n+15) { --seg-color: var(--bar-orange); }
-.seg:nth-child(n+16)                  { --seg-color: var(--bar-red); }
+/* Per-segment rainbow colors (red→yellow→green→blue, interpolated across 20 hues) are
+   assigned inline in main.ts via segColor(); see BAR_ANCHORS. */
 
 /* ---------- Controls ---------- */
 /* 開始ボタンを1行目に全幅、リセット/スキップを2行目に2分割で並べる。 */
@@ -268,6 +267,9 @@ body.is-running .readout__colon { animation: colon-blink 1s step-end infinite; }
 .btn .icon { width: 1.05em; height: 1.05em; }
 .btn:hover { border-color: var(--accent); }
 .btn:active { transform: translateY(1px); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn:disabled:hover { border-color: var(--border); }
+.btn:disabled:active { transform: none; }
 .btn--primary {
   grid-column: 1 / -1;
   border-color: transparent;
@@ -380,18 +382,35 @@ body.is-running .readout__colon { animation: colon-blink 1s step-end infinite; }
   background: light-dark(oklch(0.3 0.02 260 / 0.35), oklch(0 0 0 / 0.55));
   backdrop-filter: blur(2px);
 }
-.dialog__body { padding: clamp(1.4rem, 5vw, 2rem); }
+.dialog__body { position: relative; padding: clamp(1.4rem, 5vw, 2rem); }
 .dialog__title {
   margin: 0 0 0.9rem;
+  padding-inline-end: 2rem;
   font-size: 1rem;
   font-weight: 700;
   letter-spacing: 0.06em;
   color: var(--text);
 }
-.dialog__close {
-  margin-top: 0.4rem;
-  border: 1px solid var(--border);
+/* Top-right close affordance (replaces the old bottom "閉じる" button). */
+.dialog__x {
+  position: absolute;
+  top: 0.5rem;
+  inset-inline-end: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--text-dim);
+  cursor: pointer;
+  transition: color 0.2s ease, background 0.2s ease;
 }
+.dialog__x .icon { width: 1.1rem; height: 1.1rem; }
+.dialog__x:hover { color: var(--text); background: color-mix(in oklab, var(--text) 8%, transparent); }
 
 /* ---------- Completion overlay (single, idempotent flash) ---------- */
 .overlay {

@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="ja">
+<html lang="en">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="color-scheme" content="light dark">
   <meta name="description" content="ポモドーロ・テクニック実践用のビジュアルバータイマー。20分割の4色バーで残り時間を可視化します。">
-  <title>ポモドーロ・タイマー</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2321222b'/%3E%3Crect x='5' y='8' width='4' height='16' rx='1.5' fill='%2342b883'/%3E%3Crect x='12' y='8' width='4' height='16' rx='1.5' fill='%23e8c33a'/%3E%3Crect x='19' y='8' width='4' height='16' rx='1.5' fill='%23e8893a'/%3E%3Crect x='26' y='8' width='4' height='16' rx='1.5' fill='%23e8392f'/%3E%3C/svg%3E">
+  <title>Pomodoro Timer</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2321222b'/%3E%3Crect x='5' y='8' width='4' height='16' rx='1.5' fill='%23e8392f'/%3E%3Crect x='12' y='8' width='4' height='16' rx='1.5' fill='%23e8c33a'/%3E%3Crect x='19' y='8' width='4' height='16' rx='1.5' fill='%2342b883'/%3E%3Crect x='26' y='8' width='4' height='16' rx='1.5' fill='%233a86e8'/%3E%3C/svg%3E">
 
   <!-- Pinned color-scheme は描画前に反映して FOUC を防ぐ（module/defer 不可） -->
   <script>
@@ -31,6 +31,9 @@
       background: light-dark(oklch(0.96 0.008 95), oklch(0.16 0.010 250));
     }
   </style>
+
+  <!-- 本体スタイルを描画ブロッキングで読み込み、未スタイルの一瞬表示（FOUC）を防ぐ。 -->
+  <link rel="stylesheet" href="/src/styles.css">
 </head>
 <body data-phase="work">
   <div class="grain" aria-hidden="true"></div>
@@ -39,18 +42,18 @@
     <header class="instrument__head">
       <h1 class="brand">
         <span class="brand__mark" aria-hidden="true"></span>
-        <span class="brand__name">ポモドーロ・タイマー</span>
+        <span class="brand__name">Pomodoro Timer</span>
       </h1>
 
       <div class="head__controls">
-        <button type="button" class="iconbtn" id="theme-toggle" aria-label="テーマ切替">
-          <span class="iconbtn__label" id="theme-label">自動</span>
+        <button type="button" class="iconbtn" id="theme-toggle" aria-label="Theme">
+          <span class="iconbtn__label" id="theme-label">Auto</span>
         </button>
       </div>
     </header>
 
     <p class="status" id="status">
-      <span class="status__phase" id="phase-label">作業</span>
+      <span class="status__phase" id="phase-label">Work</span>
       <span class="status__set" id="set-label">SET 1 / 4</span>
     </p>
 
@@ -60,60 +63,62 @@
       </span>
     </div>
 
-    <div class="bar" id="bar" role="img" aria-label="残り時間バー"></div>
+    <div class="bar" id="bar" role="img" aria-label="Time remaining"></div>
 
     <div class="controls">
       <button type="button" class="btn btn--primary" id="start">
-        <span class="btn__icon" id="start-icon" aria-hidden="true"></span><span class="btn__label" id="start-label">開始</span>
+        <span class="btn__icon" id="start-icon" aria-hidden="true"></span><span class="btn__label" id="start-label">Start</span>
       </button>
       <button type="button" class="btn" id="reset">
-        <span class="btn__icon" aria-hidden="true"><svg class="icon" viewBox="0 0 512 512"><path fill="currentColor" d="M125.7 160l50.3 0c17.7 0 32 14.3 32 32s-14.3 32-32 32L48 224c-17.7 0-32-14.3-32-32L16 64c0-17.7 14.3-32 32-32s32 14.3 32 32l0 51.2L97.6 97.6c87.5-87.5 229.3-87.5 316.8 0s87.5 229.3 0 316.8s-229.3 87.5-316.8 0c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0c62.5 62.5 163.8 62.5 226.3 0s62.5-163.8 0-226.3s-163.8-62.5-226.3 0L125.7 160z"/></svg></span><span class="btn__label">リセット</span>
+        <span class="btn__icon" aria-hidden="true"><svg class="icon" viewBox="0 0 512 512"><path fill="currentColor" d="M125.7 160l50.3 0c17.7 0 32 14.3 32 32s-14.3 32-32 32L48 224c-17.7 0-32-14.3-32-32L16 64c0-17.7 14.3-32 32-32s32 14.3 32 32l0 51.2L97.6 97.6c87.5-87.5 229.3-87.5 316.8 0s87.5 229.3 0 316.8s-229.3 87.5-316.8 0c-12.5-12.5-12.5-32.8 0-45.3s32.8-12.5 45.3 0c62.5 62.5 163.8 62.5 226.3 0s62.5-163.8 0-226.3s-163.8-62.5-226.3 0L125.7 160z"/></svg></span><span class="btn__label">Reset</span>
       </button>
       <button type="button" class="btn" id="skip">
-        <span class="btn__icon" aria-hidden="true"><svg class="icon" viewBox="0 0 320 512"><path fill="currentColor" d="M52.5 440.6c-9.5 7.9-22.8 9.7-34.1 4.4S0 428.4 0 416L0 96C0 83.6 7.2 72.3 18.4 67s24.5-3.6 34.1 4.4l192 160L256 241l0-145c0-17.7 14.3-32 32-32s32 14.3 32 32l0 320c0 17.7-14.3 32-32 32s-32-14.3-32-32l0-145-11.5 9.6-192 160z"/></svg></span><span class="btn__label">スキップ</span>
+        <span class="btn__icon" aria-hidden="true"><svg class="icon" viewBox="0 0 320 512"><path fill="currentColor" d="M52.5 440.6c-9.5 7.9-22.8 9.7-34.1 4.4S0 428.4 0 416L0 96C0 83.6 7.2 72.3 18.4 67s24.5-3.6 34.1 4.4l192 160L256 241l0-145c0-17.7 14.3-32 32-32s32 14.3 32 32l0 320c0 17.7-14.3 32-32 32s-32-14.3-32-32l0-145-11.5 9.6-192 160z"/></svg></span><span class="btn__label">Skip</span>
       </button>
     </div>
 
     <details class="panel" id="settings">
-      <summary class="panel__summary">設定</summary>
+      <summary class="panel__summary">Settings</summary>
       <div class="panel__body">
         <div class="fields">
           <label class="field">
-            <span class="field__label">作業（分）</span>
+            <span class="field__label">Work (min)</span>
             <input class="field__input" id="set-work" type="number" inputmode="numeric" min="1" max="199" step="1" value="25">
           </label>
           <label class="field">
-            <span class="field__label">短い休憩（分）</span>
+            <span class="field__label">Short break (min)</span>
             <input class="field__input" id="set-short" type="number" inputmode="numeric" min="1" max="199" step="1" value="5">
           </label>
           <label class="field">
-            <span class="field__label">長い休憩（分）</span>
+            <span class="field__label">Long break (min)</span>
             <input class="field__input" id="set-long" type="number" inputmode="numeric" min="1" max="199" step="1" value="15">
           </label>
           <label class="field">
-            <span class="field__label">長休憩までのセット数</span>
+            <span class="field__label">Sets until long break</span>
             <input class="field__input" id="set-every" type="number" inputmode="numeric" min="1" max="12" step="1" value="4">
           </label>
           <label class="field">
-            <span class="field__label">総セット数</span>
+            <span class="field__label">Total sets</span>
             <input class="field__input" id="set-total" type="number" inputmode="numeric" min="1" max="20" step="1" value="4">
           </label>
         </div>
-        <button type="button" class="btn btn--ghost" id="restore">推奨値に戻す</button>
+        <button type="button" class="btn btn--ghost" id="restore">Restore</button>
       </div>
     </details>
 
-    <button type="button" class="panel__trigger" id="tips-open" aria-haspopup="dialog">
+    <button type="button" class="panel__trigger" id="tips-open" aria-haspopup="dialog" lang="ja">
       ポモドーロ・テクニックとは？
     </button>
 
-    <dialog class="dialog" id="tips-dialog" closedby="any" aria-labelledby="tips-title">
+    <dialog class="dialog" id="tips-dialog" closedby="any" aria-labelledby="tips-title" lang="ja">
       <div class="dialog__body tips">
+        <button type="button" class="dialog__x" id="tips-close" aria-label="Close">
+          <svg class="icon" viewBox="0 0 384 512" aria-hidden="true"><path fill="currentColor" d="M342.6 150.6c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0L192 210.7 86.6 105.4c-12.5-12.5-32.8-12.5-45.3 0s-12.5 32.8 0 45.3L146.7 256 41.4 361.4c-12.5 12.5-12.5 32.8 0 45.3s32.8 12.5 45.3 0L192 301.3 297.4 406.6c12.5 12.5 32.8 12.5 45.3 0s12.5-32.8 0-45.3L237.3 256 342.6 150.6z"/></svg>
+        </button>
         <h2 class="dialog__title" id="tips-title">ポモドーロ・テクニックとは？</h2>
         <p>1980 年代に Francesco Cirillo が考案した時間管理術。<strong>25 分の集中作業</strong>と<strong>5 分の短い休憩</strong>を 1 セットとし、これを繰り返します。1 回の作業（25 分）を「1 ポモドーロ」と呼びます。</p>
         <p><strong>4 セットごとに 15〜30 分の長い休憩</strong>を取り、深く回復させるのが基本リズムです。</p>
         <p class="tips__rec">推奨初期値：作業 25 分 / 短い休憩 5 分 / 長い休憩 15 分 / 4 セットごとに長休憩。設定を変えても、この値には「推奨値に戻す」で戻せます。</p>
-        <button type="button" class="btn btn--ghost dialog__close" id="tips-close">閉じる</button>
       </div>
     </dialog>
   </main>

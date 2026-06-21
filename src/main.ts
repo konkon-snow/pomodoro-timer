@@ -1,5 +1,3 @@
-import "./styles.css";
-
 type Phase = "work" | "shortBreak" | "longBreak" | "done";
 
 interface Settings {
@@ -22,13 +20,36 @@ interface TimerState {
 }
 
 const PHASE = { WORK: "work", SHORT: "shortBreak", LONG: "longBreak", DONE: "done" } as const;
-const PHASE_JA: Record<Phase, string> = {
-  work: "作業", shortBreak: "短い休憩", longBreak: "長い休憩", done: "完了",
+const PHASE_LABEL: Record<Phase, string> = {
+  work: "Work", shortBreak: "Short Break", longBreak: "Long Break", done: "Done",
 };
 const DEFAULTS: Settings = { workMin: 25, shortMin: 5, longMin: 15, longEvery: 4, totalSets: 4 };
 const STORE_KEY = "bartimer:settings";
-const APP_TITLE = "ポモドーロ・タイマー";
+const APP_TITLE = "Pomodoro Timer";
 const SEG_COUNT = 20;
+
+// VBT20 rainbow: the 20 segments interpolate through 4 anchor hues (red → yellow →
+// green → blue), which naturally produces the orange/cyan mid-tones seen on the real
+// device. Each anchor carries a light/dark pair so the bar stays vivid in both themes.
+// Keep these anchors in sync with --bar-red/-yellow/-green/-blue in styles.css.
+const BAR_ANCHORS: { h: number; light: [number, number]; dark: [number, number] }[] = [
+  { h: 29,  light: [0.625, 0.235], dark: [0.685, 0.225] }, // red   (left, stays last)
+  { h: 92,  light: [0.83, 0.165],  dark: [0.87, 0.17] },   // yellow
+  { h: 150, light: [0.73, 0.19],   dark: [0.79, 0.19] },   // green
+  { h: 255, light: [0.58, 0.18],   dark: [0.66, 0.185] },  // blue  (right, empties first)
+];
+const lerp = (a: number, b: number, t: number): number => a + (b - a) * t;
+function segColor(i: number): string {
+  const p = (i / (SEG_COUNT - 1)) * (BAR_ANCHORS.length - 1);
+  const k = Math.min(BAR_ANCHORS.length - 2, Math.floor(p));
+  const f = p - k;
+  const a = BAR_ANCHORS[k];
+  const b = BAR_ANCHORS[k + 1];
+  const h = lerp(a.h, b.h, f).toFixed(1);
+  const cl = `oklch(${lerp(a.light[0], b.light[0], f).toFixed(3)} ${lerp(a.light[1], b.light[1], f).toFixed(3)} ${h})`;
+  const cd = `oklch(${lerp(a.dark[0], b.dark[0], f).toFixed(3)} ${lerp(a.dark[1], b.dark[1], f).toFixed(3)} ${h})`;
+  return `light-dark(${cl}, ${cd})`;
+}
 
 // Inline icons (Font Awesome Free 6, solid — CC BY 4.0).
 const svgIcon = (viewBox: string, d: string): string =>
@@ -37,7 +58,7 @@ const ICON = {
   play: svgIcon("0 0 384 512", "M73 39c-14.8-9.1-33.4-9.4-48.5-.9S0 62.6 0 80L0 432c0 17.4 9.4 33.4 24.5 41.9s33.7 8.1 48.5-.9L361 297c14.3-8.7 23-24.2 23-41s-8.7-32.2-23-41L73 39z"),
   pause: svgIcon("0 0 320 512", "M48 64C21.5 64 0 85.5 0 112L0 400c0 26.5 21.5 48 48 48l32 0c26.5 0 48-21.5 48-48l0-288c0-26.5-21.5-48-48-48L48 64zm192 0c-26.5 0-48 21.5-48 48l0 288c0 26.5 21.5 48 48 48l32 0c26.5 0 48-21.5 48-48l0-288c0-26.5-21.5-48-48-48l-32 0z"),
   again: svgIcon("0 0 512 512", "M386.3 160L336 160c-17.7 0-32 14.3-32 32s14.3 32 32 32l128 0c17.7 0 32-14.3 32-32l0-128c0-17.7-14.3-32-32-32s-32 14.3-32 32l0 51.2L414.4 97.6c-87.5-87.5-229.3-87.5-316.8 0s-87.5 229.3 0 316.8s229.3 87.5 316.8 0c12.5-12.5 12.5-32.8 0-45.3s-32.8-12.5-45.3 0c-62.5 62.5-163.8 62.5-226.3 0s-62.5-163.8 0-226.3s163.8-62.5 226.3 0L386.3 160z"),
-  work: svgIcon("0 0 512 512", "M184 48l144 0c4.4 0 8 3.6 8 8l0 40L176 96l0-40c0-4.4 3.6-8 8-8zm-56 8l0 40L64 96C28.7 96 0 124.7 0 160l0 96 192 0 128 0 192 0 0-96c0-35.3-28.7-64-64-64l-64 0 0-40c0-30.9-25.1-56-56-56L184 0c-30.9 0-56 25.1-56 56zM512 288l-192 0 0 32c0 17.7-14.3 32-32 32l-64 0c-17.7 0-32-14.3-32-32l0-32L0 288 0 416c0 35.3 28.7 64 64 64l384 0c35.3 0 64-28.7 64-64l0-128z"),
+  work: svgIcon("0 0 576 512", "M249.6 471.5c10.8 3.8 22.4-4.1 22.4-15.5l0-377.4c0-4.2-1.6-8.4-5-11C247.4 52 202.4 32 144 32C93.5 32 46.3 45.3 18.1 56.1C6.8 60.5 0 71.7 0 83.8L0 454.1c0 11.9 12.8 20.2 24.1 16.5C55.6 460.1 105.5 448 144 448c33.9 0 79 14 105.6 23.5zm76.8 0C353 462 398.1 448 432 448c38.5 0 88.4 12.1 119.9 22.6c11.3 3.8 24.1-4.6 24.1-16.5l0-370.3c0-12.1-6.8-23.3-18.1-27.6C529.7 45.3 482.5 32 432 32c-58.4 0-103.4 20-123 35.6c-3.3 2.6-5 6.8-5 11L304 456c0 11.4 11.7 19.3 22.4 15.5z"),
   shortBreak: svgIcon("0 0 512 512", "M88 0C74.7 0 64 10.7 64 24c0 38.9 23.4 59.4 39.1 73.1l1.1 1C120.5 112.3 128 119.9 128 136c0 13.3 10.7 24 24 24s24-10.7 24-24c0-38.9-23.4-59.4-39.1-73.1l-1.1-1C119.5 47.7 112 40.1 112 24c0-13.3-10.7-24-24-24zM32 192c-17.7 0-32 14.3-32 32L0 416c0 53 43 96 96 96l192 0c53 0 96-43 96-96l16 0c61.9 0 112-50.1 112-112s-50.1-112-112-112l-48 0L32 192zm352 64l16 0c26.5 0 48 21.5 48 48s-21.5 48-48 48l-16 0 0-96zM224 24c0-13.3-10.7-24-24-24s-24 10.7-24 24c0 38.9 23.4 59.4 39.1 73.1l1.1 1C232.5 112.3 240 119.9 240 136c0 13.3 10.7 24 24 24s24-10.7 24-24c0-38.9-23.4-59.4-39.1-73.1l-1.1-1C231.5 47.7 224 40.1 224 24z"),
   longBreak: svgIcon("0 0 640 512", "M64 160C64 89.3 121.3 32 192 32l256 0c70.7 0 128 57.3 128 128l0 33.6c-36.5 7.4-64 39.7-64 78.4l0 48-384 0 0-48c0-38.7-27.5-71-64-78.4L64 160zM544 272c0-20.9 13.4-38.7 32-45.3c5-1.8 10.4-2.7 16-2.7c26.5 0 48 21.5 48 48l0 176c0 17.7-14.3 32-32 32l-32 0c-17.7 0-32-14.3-32-32L96 448c0 17.7-14.3 32-32 32l-32 0c-17.7 0-32-14.3-32-32L0 272c0-26.5 21.5-48 48-48c5.6 0 11 1 16 2.7c18.6 6.6 32 24.4 32 45.3l0 48 0 32 32 0 384 0 32 0 0-32 0-48z"),
   set: svgIcon("0 0 576 512", "M264.5 5.2c14.9-6.9 32.1-6.9 47 0l218.6 101c8.5 3.9 13.9 12.4 13.9 21.8s-5.4 17.9-13.9 21.8l-218.6 101c-14.9 6.9-32.1 6.9-47 0L45.9 149.8C37.4 145.8 32 137.3 32 128s5.4-17.9 13.9-21.8L264.5 5.2zM476.9 209.6l53.2 24.6c8.5 3.9 13.9 12.4 13.9 21.8s-5.4 17.9-13.9 21.8l-218.6 101c-14.9 6.9-32.1 6.9-47 0L45.9 277.8C37.4 273.8 32 265.3 32 256s5.4-17.9 13.9-21.8l53.2-24.6 152 70.2c23.4 10.8 50.4 10.8 73.8 0l152-70.2zm-152 198.2l152-70.2 53.2 24.6c8.5 3.9 13.9 12.4 13.9 21.8s-5.4 17.9-13.9 21.8l-218.6 101c-14.9 6.9-32.1 6.9-47 0L45.9 405.8C37.4 401.8 32 393.3 32 384s5.4-17.9 13.9-21.8l53.2-24.6 152 70.2c23.4 10.8 50.4 10.8 73.8 0z"),
@@ -66,7 +87,7 @@ const setLabel = must("set-label");
 const startBtn = must("start");
 const startIcon = must("start-icon");
 const startLabel = must("start-label");
-const resetBtn = must("reset");
+const resetBtn = must<HTMLButtonElement>("reset");
 const skipBtn = must("skip");
 const overlay = must("overlay");
 const overlayText = must("overlay-text");
@@ -89,6 +110,7 @@ const segs: HTMLDivElement[] = [];
 for (let i = 0; i < SEG_COUNT; i++) {
   const seg = document.createElement("div");
   seg.className = "seg";
+  seg.style.setProperty("--seg-color", segColor(i));
   const fill = document.createElement("i");
   fill.className = "seg__fill";
   seg.appendChild(fill);
@@ -175,14 +197,15 @@ function pause(): void {
   updateStartBtn();
 }
 function toggleStart(): void {
-  if (state.phase === PHASE.DONE) { startSession(); start(); announce("再開しました"); return; }
-  if (state.running) { pause(); announce("一時停止"); }
-  else { start(); announce(`${PHASE_JA[state.phase]}を開始`); }
+  if (state.phase === PHASE.DONE) { startSession(); start(); announce("Restarted"); return; }
+  if (state.running) { pause(); announce("Paused"); }
+  else { start(); announce(`${PHASE_LABEL[state.phase]} started`); }
 }
-// 「リセット」はセッション全体（セット数・フェーズ）を最初に戻す。
+// 「リセット」はセッション全体（セット数・フェーズ）を最初に戻す。停止中のみ実行可。
 function reset(): void {
+  if (state.running) return;
   startSession();
-  announce("リセットしました");
+  announce("Reset");
 }
 function skip(): void {
   if (state.phase === PHASE.DONE) { startSession(); return; }
@@ -237,13 +260,13 @@ function advance(autoStart: boolean): void {
     const brk = breakAfter(state.completedWork);
     state.lastBreak = isFinal;
     state.currentSet = Math.min(state.completedWork + 1, settings.totalSets);
-    flashOverlay(brk === PHASE.LONG ? "作業終了 — 長い休憩へ" : "作業終了 — 休憩へ");
-    announce(`作業終了。${PHASE_JA[brk]}へ移ります`);
+    flashOverlay(brk === PHASE.LONG ? "Work done — long break" : "Work done — break");
+    announce(`Work done. Starting ${PHASE_LABEL[brk]}`);
     setPhase(brk, { autoStart });
   } else {
-    if (state.lastBreak) { finishSession("全セット完了 — おつかれさまでした"); return; }
-    flashOverlay("休憩終了 — 作業へ");
-    announce("休憩終了。作業へ戻ります");
+    if (state.lastBreak) { finishSession("All sets complete — well done"); return; }
+    flashOverlay("Break over — back to work");
+    announce("Break over. Back to work");
     setPhase(PHASE.WORK, { autoStart });
   }
 }
@@ -257,16 +280,16 @@ function finishSession(message: string): void {
   body.dataset.phase = "done";
   renderTime(0);
   renderBar(0);
-  phaseLabel.innerHTML = PHASE_ICON.done + "<span>完了</span>";
+  phaseLabel.innerHTML = PHASE_ICON.done + "<span>Done</span>";
   updateStartBtn();
   flashOverlay(message);
   announce(message);
-  document.title = `完了 — ${APP_TITLE}`;
+  document.title = `Done — ${APP_TITLE}`;
 }
 
 // ---------- Rendering ----------
 function render(): void {
-  const label = state.phase === PHASE.DONE ? "完了" : PHASE_JA[state.phase];
+  const label = state.phase === PHASE.DONE ? "Done" : PHASE_LABEL[state.phase];
   phaseLabel.innerHTML = PHASE_ICON[state.phase] + `<span>${label}</span>`;
   setLabel.innerHTML = ICON.set + `<span>SET ${Math.min(state.currentSet, settings.totalSets)} / ${settings.totalSets}</span>`;
   const remaining = state.running ? state.endTime - Date.now() : state.remainingMs;
@@ -287,24 +310,25 @@ function renderTime(ms: number): void {
 function renderBar(ratio: number): void {
   const lit = Math.max(0, Math.min(SEG_COUNT, ratio * SEG_COUNT));
   for (let i = 0; i < SEG_COUNT; i++) {
-    // Light from the right so the green (high) end empties first and red (low) stays last.
-    const fill = Math.max(0, Math.min(1, lit - (SEG_COUNT - 1 - i)));
+    // Light from the left so the blue (right) end empties first and red (left) stays last.
+    const fill = Math.max(0, Math.min(1, lit - i));
     segs[i].style.setProperty("--fill", fill.toFixed(3));
   }
 }
 
 function updateTitle(str: string): void {
   if (state.phase === PHASE.DONE) return;
-  document.title = state.running ? `${str} ・ ${PHASE_JA[state.phase]} — ${APP_TITLE}` : APP_TITLE;
+  document.title = state.running ? `${str} · ${PHASE_LABEL[state.phase]} — ${APP_TITLE}` : APP_TITLE;
 }
 
 function updateStartBtn(): void {
   body.classList.toggle("is-running", state.running);
+  resetBtn.disabled = state.running; // リセットは停止中のみ許可
   let icon: string;
   let label: string;
-  if (state.phase === PHASE.DONE) { icon = ICON.again; label = "もう一度"; }
-  else if (state.running) { icon = ICON.pause; label = "一時停止"; }
-  else { icon = ICON.play; label = "開始"; }
+  if (state.phase === PHASE.DONE) { icon = ICON.again; label = "Restart"; }
+  else if (state.running) { icon = ICON.pause; label = "Pause"; }
+  else { icon = ICON.play; label = "Start"; }
   startIcon.innerHTML = icon;
   startLabel.textContent = label;
   startBtn.setAttribute("aria-pressed", String(state.running));
@@ -354,12 +378,12 @@ function applyTheme(): void {
   if (pinned) document.documentElement.dataset.scheme = pinned;
   else delete document.documentElement.dataset.scheme;
   meta.content = pinned || "light dark";
-  themeLabel.textContent = pinned ? (pinned === "dark" ? "ダーク" : "ライト") : "自動";
+  themeLabel.textContent = pinned ? (pinned === "dark" ? "Dark" : "Light") : "Auto";
   themeToggle.setAttribute(
     "aria-label",
     pinned
-      ? `テーマ: ${pinned === "dark" ? "ダーク" : "ライト"}固定（自動に戻す）`
-      : `テーマ: 自動（${darkMQ.matches ? "ライト" : "ダーク"}に固定）`,
+      ? `Theme: ${pinned === "dark" ? "Dark" : "Light"} (switch to auto)`
+      : `Theme: Auto (switch to ${darkMQ.matches ? "Light" : "Dark"})`,
   );
 }
 function toggleTheme(): void {
@@ -398,7 +422,7 @@ function restoreDefaults(): void {
   syncInputs();
   saveSettings();
   startSession();
-  announce("推奨値に戻しました");
+  announce("Restored defaults");
 }
 
 // ---------- Tips dialog ----------
