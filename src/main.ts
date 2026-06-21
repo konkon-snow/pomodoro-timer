@@ -89,8 +89,6 @@ const startIcon = must("start-icon");
 const startLabel = must("start-label");
 const resetBtn = must<HTMLButtonElement>("reset");
 const skipBtn = must("skip");
-const overlay = must("overlay");
-const overlayText = must("overlay-text");
 const announcer = must("announcer");
 const themeToggle = must("theme-toggle");
 const themeLabel = must("theme-label");
@@ -131,7 +129,6 @@ const state: TimerState = {
 };
 let timerId: ReturnType<typeof setTimeout> | null = null;
 let wakeLock: WakeLockSentinel | null = null;
-let overlayTimer: ReturnType<typeof setTimeout> | null = null;
 
 // ---------- Persistence ----------
 function loadSettings(): Settings {
@@ -260,12 +257,10 @@ function advance(autoStart: boolean): void {
     const brk = breakAfter(state.completedWork);
     state.lastBreak = isFinal;
     state.currentSet = Math.min(state.completedWork + 1, settings.totalSets);
-    flashOverlay(brk === PHASE.LONG ? "Work done — long break" : "Work done — break");
     announce(`Work done. Starting ${PHASE_LABEL[brk]}`);
     setPhase(brk, { autoStart });
   } else {
     if (state.lastBreak) { finishSession("All sets complete — well done"); return; }
-    flashOverlay("Break over — back to work");
     announce("Break over. Back to work");
     setPhase(PHASE.WORK, { autoStart });
   }
@@ -282,7 +277,6 @@ function finishSession(message: string): void {
   renderBar(0);
   phaseLabel.innerHTML = PHASE_ICON.done + "<span>Done</span>";
   updateStartBtn();
-  flashOverlay(message);
   announce(message);
   document.title = `Done — ${APP_TITLE}`;
 }
@@ -332,21 +326,6 @@ function updateStartBtn(): void {
   startIcon.innerHTML = icon;
   startLabel.textContent = label;
   startBtn.setAttribute("aria-pressed", String(state.running));
-}
-
-function flashOverlay(text: string): void {
-  overlayText.textContent = text;
-  overlay.hidden = false;
-  // Restart the flash by toggling the class with a reflow — single, idempotent flash.
-  overlay.classList.remove("is-flashing");
-  void overlay.offsetWidth;
-  overlay.classList.add("is-flashing");
-  if (overlayTimer !== null) clearTimeout(overlayTimer);
-  const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-  overlayTimer = setTimeout(() => {
-    overlay.hidden = true;
-    overlay.classList.remove("is-flashing");
-  }, reduce ? 1200 : 950);
 }
 
 function announce(message: string): void {

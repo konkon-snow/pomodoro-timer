@@ -41,6 +41,19 @@
 :root[data-scheme="light"] { color-scheme: light; }
 :root[data-scheme="dark"]  { color-scheme: dark; }
 
+/* Phase tint — WORK=amber, BREAK=blue. The bar stays the focal point, so the large
+   readout is desaturated (--phase-ink-dim) relative to the smaller label (--phase-ink).
+   `done` leaves the tokens unset and falls back to var(--text). */
+body[data-phase="work"] {
+  --phase-ink:     light-dark(oklch(0.60 0.16 62),  oklch(0.80 0.15 70));
+  --phase-ink-dim: light-dark(oklch(0.58 0.10 62),  oklch(0.82 0.09 70));
+}
+body[data-phase="shortBreak"],
+body[data-phase="longBreak"] {
+  --phase-ink:     light-dark(oklch(0.55 0.15 255), oklch(0.72 0.16 255));
+  --phase-ink-dim: light-dark(oklch(0.56 0.09 255), oklch(0.74 0.10 255));
+}
+
 * { box-sizing: border-box; }
 
 /* Author `display` rules would otherwise defeat the [hidden] attribute. */
@@ -186,7 +199,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  color: var(--text);
+  color: var(--phase-ink, var(--text));
   font-weight: 700;
 }
 .status__set {
@@ -208,12 +221,13 @@ body {
   font-variant-numeric: tabular-nums;
   letter-spacing: 0.02em;
   padding-block: 0.4rem;
-  color: var(--text);
+  color: var(--phase-ink-dim, var(--text));
 }
 .readout__value { display: inline-flex; align-items: baseline; }
 .readout__colon { padding-inline: 0.04em; }
-/* Blink the colon like a macOS clock — only while running. */
-body.is-running .readout__colon { animation: colon-blink 1s step-end infinite; }
+/* Blink the colon like a macOS clock — only while running.
+   2s period with step-end => 1s lit / 1s dark (one ON↔OFF toggle per second). */
+body.is-running .readout__colon { animation: colon-blink 2s step-end infinite; }
 @keyframes colon-blink { 50% { opacity: 0; } }
 
 /* ---------- 20-segment bar (VBT20 4-color graduation) ---------- */
@@ -288,6 +302,7 @@ body.is-running .readout__colon { animation: colon-blink 1s step-end infinite; }
   display: block;
   width: fit-content;
   margin-inline-start: auto;
+  border-color: var(--border);
 }
 
 /* ---------- Panels (settings) ---------- */
@@ -339,7 +354,7 @@ body.is-running .readout__colon { animation: colon-blink 1s step-end infinite; }
 }
 .field__input:hover { border-color: var(--border); }
 
-.tips { color: var(--text-dim); font-size: 0.86rem; line-height: 1.7; max-width: 46ch; }
+.tips { color: var(--text-dim); font-size: 0.86rem; line-height: 1.7; }
 .tips p { margin: 0 0 0.7rem; }
 .tips strong { color: var(--text); font-weight: 600; }
 .tips__rec {
