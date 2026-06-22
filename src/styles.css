@@ -135,6 +135,8 @@ body {
   flex-wrap: wrap;
 }
 
+.brand-row { display: flex; align-items: center; gap: 0.5rem; }
+
 .brand {
   display: flex;
   align-items: center;
@@ -183,6 +185,20 @@ body {
   background: linear-gradient(to right, currentColor 0 50%, transparent 50% 100%);
 }
 .iconbtn:hover { color: var(--text); border-color: var(--border); }
+
+/* ？・歯車は枠/背景なしの裸アイコン。タップ領域は確保しつつ丸囲みを外す。
+   テーマトグル（.iconbtn）の丸ポチ装飾は引き継がない。 */
+.iconbtn--round {
+  width: 2.5rem;
+  height: 2.5rem;
+  padding: 0;
+  justify-content: center;
+  border-color: transparent;
+  background: transparent;
+}
+.iconbtn--round::before { content: none; }
+.iconbtn--round:hover { border-color: transparent; }
+.iconbtn--round .icon { width: 1.05rem; height: 1.05rem; }
 
 /* ---------- Status line ---------- */
 .status {
@@ -255,12 +271,12 @@ body.is-running .readout__colon { animation: colon-blink 2s step-end infinite; }
    assigned inline in main.ts via segColor(); see BAR_ANCHORS. */
 
 /* ---------- Controls ---------- */
-/* 開始ボタンを1行目に全幅、リセット/スキップを2行目に2分割で並べる。 */
+/* Reset / Start / Skip を横一列に。中央の Start を主ボタンとして大きく見せる。 */
 .controls {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
+  display: flex;
   gap: 0.7rem;
 }
+.controls .btn { flex: 1 1 0; min-width: 0; }
 .btn {
   appearance: none;
   display: inline-flex;
@@ -284,8 +300,10 @@ body.is-running .readout__colon { animation: colon-blink 2s step-end infinite; }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .btn:disabled:hover { border-color: var(--border); }
 .btn:disabled:active { transform: none; }
-.btn--primary {
-  grid-column: 1 / -1;
+/* セレクタ詳細度を .controls .btn と揃え、Start を中央で幅広に（flex を確実に上書き）。 */
+.controls .btn--primary {
+  flex: 1.6 1 0;
+  padding-block: 1rem;
   border-color: transparent;
   background: var(--accent);
   color: var(--on-accent);
@@ -305,36 +323,7 @@ body.is-running .readout__colon { animation: colon-blink 2s step-end infinite; }
   border-color: var(--border);
 }
 
-/* ---------- Panels (settings) ---------- */
-.panel {
-  border-top: 1px solid var(--border-soft);
-  padding-top: 0.4rem;
-}
-.panel__summary {
-  cursor: pointer;
-  list-style: none;
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  padding: 0.5rem 0;
-  font-size: 0.82rem;
-  letter-spacing: 0.06em;
-  color: var(--text-dim);
-}
-.panel__summary::-webkit-details-marker { display: none; }
-.panel__summary::before {
-  content: "";
-  width: 0.5rem; height: 0.5rem;
-  border-right: 1.5px solid currentColor;
-  border-bottom: 1.5px solid currentColor;
-  rotate: -45deg;
-  transition: rotate 0.2s ease;
-}
-.panel[open] > .panel__summary::before { rotate: 45deg; }
-.panel__summary:hover { color: var(--text); }
-
-.panel__body { padding: 0.5rem 0 1rem; }
-
+/* ---------- Settings form (in dialog) ---------- */
 .fields {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
@@ -365,24 +354,7 @@ body.is-running .readout__colon { animation: colon-blink 2s step-end infinite; }
   border-radius: 0 8px 8px 0;
 }
 
-/* ---------- Tips trigger + dialog ---------- */
-.panel__trigger {
-  appearance: none;
-  width: 100%;
-  text-align: start;
-  border: 0;
-  border-top: 1px solid var(--border-soft);
-  background: transparent;
-  cursor: pointer;
-  padding: 0.9rem 0 0.5rem;
-  font: inherit;
-  font-size: 0.82rem;
-  letter-spacing: 0.06em;
-  color: var(--text-dim);
-  transition: color 0.2s ease;
-}
-.panel__trigger:hover { color: var(--text); }
-
+/* ---------- Dialogs (tips / settings) ---------- */
 .dialog {
   width: min(92vw, 30rem);
   max-height: 85vh;
@@ -474,4 +446,13 @@ body.is-running .readout__colon { animation: colon-blink 2s step-end infinite; }
 /* ---------- Narrow screens ---------- */
 @media (max-width: 380px) {
   .instrument__head { gap: 0.6rem; }
+}
+
+/* ---------- Short viewports (landscape phones) ---------- */
+/* 画面が低いときは縦方向を圧縮し、主要操作（時刻・バー・ボタン）を1画面に収める。 */
+@media (max-height: 480px) {
+  body { padding-block: 0.6rem; }
+  .instrument { --gap: 0.7rem; padding-block: 0.9rem; }
+  .readout { font-size: clamp(2.4rem, 11vw, 3.8rem); padding-block: 0; }
+  .bar { height: clamp(34px, 9vw, 46px); }
 }

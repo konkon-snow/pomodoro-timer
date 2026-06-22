@@ -96,6 +96,9 @@ const restoreBtn = must("restore");
 const tipsOpenBtn = must("tips-open");
 const tipsCloseBtn = must("tips-close");
 const tipsDialog = must<HTMLDialogElement>("tips-dialog");
+const settingsOpenBtn = must("settings-open");
+const settingsCloseBtn = must("settings-close");
+const settingsDialog = must<HTMLDialogElement>("settings-dialog");
 const inputs = {
   workMin: must<HTMLInputElement>("set-work"),
   shortMin: must<HTMLInputElement>("set-short"),
@@ -404,16 +407,16 @@ function restoreDefaults(): void {
   announce("Restored defaults");
 }
 
-// ---------- Tips dialog ----------
+// ---------- Dialogs ----------
 // Safari lacks the `closedby` attribute; emulate light-dismiss by detecting backdrop clicks.
-function wireTipsLightDismiss(): void {
+function wireDialogLightDismiss(dialog: HTMLDialogElement): void {
   if ("closedBy" in HTMLDialogElement.prototype) return;
-  tipsDialog.addEventListener("click", (e) => {
-    if (e.target !== tipsDialog) return;
-    const r = tipsDialog.getBoundingClientRect();
+  dialog.addEventListener("click", (e) => {
+    if (e.target !== dialog) return;
+    const r = dialog.getBoundingClientRect();
     const inside = r.top <= e.clientY && e.clientY <= r.top + r.height
       && r.left <= e.clientX && e.clientX <= r.left + r.width;
-    if (!inside) tipsDialog.close();
+    if (!inside) dialog.close();
   });
 }
 
@@ -426,7 +429,10 @@ function wireEvents(): void {
   restoreBtn.addEventListener("click", restoreDefaults);
   tipsOpenBtn.addEventListener("click", () => tipsDialog.showModal());
   tipsCloseBtn.addEventListener("click", () => tipsDialog.close());
-  wireTipsLightDismiss();
+  settingsOpenBtn.addEventListener("click", () => settingsDialog.showModal());
+  settingsCloseBtn.addEventListener("click", () => settingsDialog.close());
+  wireDialogLightDismiss(tipsDialog);
+  wireDialogLightDismiss(settingsDialog);
   darkMQ.addEventListener("change", applyTheme);
   Object.values(inputs).forEach((input) => input.addEventListener("change", onInputChange));
 
@@ -438,7 +444,7 @@ function wireEvents(): void {
   });
 
   document.addEventListener("keydown", (e) => {
-    if (tipsDialog.open) return; // let the modal handle its own keys (Esc closes it)
+    if (tipsDialog.open || settingsDialog.open) return; // let the modal handle its own keys (Esc closes it)
     const target = e.target;
     const tag = target instanceof HTMLElement ? target.tagName : "";
     if (/^(INPUT|TEXTAREA|SELECT|BUTTON|SUMMARY|A)$/.test(tag)) return;
