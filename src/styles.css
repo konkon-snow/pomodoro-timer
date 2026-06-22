@@ -124,7 +124,11 @@ body {
   box-shadow:
     0 1px 0 light-dark(oklch(1 0 0 / 0.6), oklch(1 0 0 / 0.04)) inset,
     0 24px 60px -28px light-dark(oklch(0.3 0.02 260 / 0.4), oklch(0 0 0 / 0.7));
+  /* 初期描画（空バー・アイコン未挿入・テキストのみの status）を隠し、JS の init 完了後に
+     body.ready で一括表示してロード時のちらつきを防ぐ。JS 前提アプリなので初期非表示でよい。 */
+  opacity: 0;
 }
+body.ready .instrument { opacity: 1; transition: opacity 0.2s ease; }
 
 /* ---------- Header ---------- */
 .instrument__head {
