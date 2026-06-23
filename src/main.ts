@@ -92,7 +92,7 @@ const startBtn = must("start");
 const startIcon = must("start-icon");
 const startLabel = must("start-label");
 const resetBtn = must<HTMLButtonElement>("reset");
-const skipBtn = must("skip");
+const skipBtn = must<HTMLButtonElement>("skip");
 const announcer = must("announcer");
 const themeToggle = must("theme-toggle");
 const themeIcon = must("theme-icon");
@@ -213,7 +213,7 @@ function reset(): void {
   announce("Reset");
 }
 function skip(): void {
-  if (state.phase === PHASE.DONE) { startSession(); return; }
+  if (state.phase === PHASE.DONE) return; // 「次」が無いので何もしない
   const wasRunning = state.running;
   stopTicking();
   state.running = false;
@@ -339,6 +339,7 @@ function updateTitle(str: string): void {
 function updateStartBtn(): void {
   body.classList.toggle("is-running", state.running);
   resetBtn.disabled = state.running; // リセットは停止中のみ許可
+  skipBtn.disabled = state.phase === PHASE.DONE; // Done には「次」が無いので無効化
   let icon: string;
   let label: string;
   if (state.phase === PHASE.DONE) { icon = ICON.again; label = "Restart"; }
