@@ -275,12 +275,27 @@ body.is-running .readout__colon { animation: colon-blink 2s step-end infinite; }
    assigned inline in main.ts via segColor(); see BAR_ANCHORS. */
 
 /* ---------- Controls ---------- */
-/* Reset / Start / Skip を横一列に。中央の Start を主ボタンとして大きく見せる。 */
+/* プレーヤー風: 中央 Start を大きい円の主ボタン、両脇 Reset/Skip を小円ボタン。
+   大小混在のため align-items:center で天地を揃え、全体を中央寄せにする。 */
 .controls {
   display: flex;
-  gap: 0.7rem;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(1rem, 5vw, 1.6rem);
 }
-.controls .btn { flex: 1 1 0; min-width: 0; }
+/* 両脇 reset/skip: 小さめの円。bg+border は .btn 既定を流用（控えめ）。
+   円形化は .controls 限定の詳細度なので Restore（.controls 外）には波及しない。 */
+.controls .btn {
+  flex: 0 0 auto;
+  width: clamp(3rem, 15vw, 3.5rem);
+  height: clamp(3rem, 15vw, 3.5rem);
+  min-width: 0;
+  padding: 0;
+  border-radius: 999px;
+}
+/* svg を flex 子にして inline ベースライン下の余白を除き、円の天地中央へ揃える。 */
+.controls .btn__icon { display: flex; }
+.controls .btn .icon { width: 1.25em; height: 1.25em; }
 .btn {
   appearance: none;
   display: inline-flex;
@@ -304,15 +319,27 @@ body.is-running .readout__colon { animation: colon-blink 2s step-end infinite; }
 .btn:disabled { opacity: 0.4; cursor: not-allowed; }
 .btn:disabled:hover { border-color: var(--border); }
 .btn:disabled:active { transform: none; }
-/* セレクタ詳細度を .controls .btn と揃え、Start を中央で幅広に（flex を確実に上書き）。 */
+/* 中央 Start: 大きい円形の主ボタン。accent 塗り＋軽い影で浮き出し。 */
 .controls .btn--primary {
-  flex: 1.6 1 0;
-  padding-block: 1rem;
+  flex: 0 0 auto;
+  width: clamp(4.25rem, 20vw, 5rem);
+  height: clamp(4.25rem, 20vw, 5rem);
+  padding: 0;
+  border-radius: 999px;
   border-color: transparent;
   background: var(--accent);
   color: var(--on-accent);
+  box-shadow:
+    0 1px 0 light-dark(oklch(1 0 0 / 0.5), oklch(1 0 0 / 0.06)) inset,
+    0 10px 24px -10px light-dark(oklch(0.30 0.02 260 / 0.45), oklch(0 0 0 / 0.6));
 }
+.controls .btn--primary .icon { width: 1.5em; height: 1.5em; }
+/* play(▶) は面積重心が左寄りで、円中央配置だと右にズレて見える。play のときだけ
+   光学中心へ僅かに寄せて補正。pause/again は左右対称なので :has で除外。 */
+.controls #start-icon:has(svg[viewBox="0 0 384 512"]) .icon { transform: translateX(0.2em); }
 .btn--primary:hover { border-color: transparent; filter: brightness(1.08); }
+/* 円形ボタンのフォーカスリングを円に合わせる（既定の border-radius:8px を上書き）。 */
+.controls .btn:focus-visible { border-radius: 999px; }
 .btn--ghost {
   background: transparent;
   color: var(--text-dim);
@@ -448,8 +475,15 @@ body.is-running .readout__colon { animation: colon-blink 2s step-end infinite; }
 }
 
 /* ---------- Narrow screens ---------- */
-@media (max-width: 380px) {
-  .instrument__head { gap: 0.6rem; }
+/* 390px 等の狭幅でヘッダーを確実に1行へ。ブランド名は維持し、font はほぼ据え置きで
+   字間・各 gap・丸ボタン径を詰めて約20pxを捻出し flex-wrap:nowrap で溢れさせない。 */
+@media (max-width: 400px) {
+  .instrument__head { gap: 0.6rem; flex-wrap: nowrap; }
+  .brand { font-size: 0.9rem; letter-spacing: 0.05em; gap: 0.5rem; }
+  .brand-row { gap: 0.4rem; }
+  .head__controls { gap: 0.4rem; }
+  .iconbtn--round { width: 2.375rem; height: 2.375rem; }
+  .brand__mark { width: 0.8rem; height: 0.8rem; }
 }
 
 /* ---------- Short viewports (landscape phones) ---------- */
@@ -459,4 +493,7 @@ body.is-running .readout__colon { animation: colon-blink 2s step-end infinite; }
   .instrument { --gap: 0.7rem; padding-block: 0.9rem; }
   .readout { font-size: clamp(2.4rem, 11vw, 3.8rem); padding-block: 0; }
   .bar { height: clamp(34px, 9vw, 46px); }
+  /* 低い画面では大円が縦を圧迫しないよう縮小。 */
+  .controls .btn { width: 2.75rem; height: 2.75rem; }
+  .controls .btn--primary { width: 3.75rem; height: 3.75rem; }
 }
