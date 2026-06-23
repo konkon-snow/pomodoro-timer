@@ -43,10 +43,11 @@
 
 /* Phase tint — WORK=amber, BREAK=blue. Saturation is kept up on both tokens so the
    large readout reads as vivid amber/orange (a desaturated amber looks muddy brown).
-   Light values keep lightness moderate so the readout holds ≥3:1 contrast on the
-   near-white background; `done` leaves the tokens unset and falls back to var(--text). */
+   Light values keep lightness in check so the small phase label clears AA (≥4.5:1) and
+   the large readout clears AA-large (≥3:1) on the near-white background; `done` leaves
+   the tokens unset and falls back to var(--text). */
 body[data-phase="work"] {
-  --phase-ink:     light-dark(oklch(0.60 0.18 58),  oklch(0.82 0.16 70));
+  --phase-ink:     light-dark(oklch(0.55 0.17 58),  oklch(0.82 0.16 70));
   --phase-ink-dim: light-dark(oklch(0.62 0.17 60),  oklch(0.83 0.15 70));
 }
 body[data-phase="shortBreak"],
@@ -446,32 +447,6 @@ body.is-running .readout__colon { animation: colon-blink 2s step-end infinite; }
 .dialog__x .icon { width: 1.1rem; height: 1.1rem; }
 .dialog__x:hover { color: var(--text); background: color-mix(in oklab, var(--text) 8%, transparent); }
 
-/* ---------- Completion overlay (single, idempotent flash) ---------- */
-.overlay {
-  position: fixed;
-  inset: 0;
-  z-index: 5;
-  display: grid;
-  place-items: center;
-  background: color-mix(in oklab, var(--accent) 14%, var(--bg));
-  opacity: 0;
-}
-.overlay.is-flashing { animation: flash 0.9s ease-out; }
-.overlay__text {
-  font-family: var(--font-ui);
-  font-size: clamp(1.6rem, 7vw, 3rem);
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--text);
-  text-align: center;
-  padding: 1rem;
-}
-@keyframes flash {
-  0%   { opacity: 0; }
-  18%  { opacity: 1; }
-  100% { opacity: 0; }
-}
-
 /* ---------- Focus ---------- */
 :where(button, input, summary, a):focus-visible {
   outline: 3px solid var(--accent);
@@ -486,7 +461,6 @@ body.is-running .readout__colon { animation: colon-blink 2s step-end infinite; }
     animation-iteration-count: 1 !important;
     transition-duration: 0.001ms !important;
   }
-  .overlay.is-flashing { animation: none; opacity: 1; }
   body.is-running .readout__colon { animation: none; }
 }
 

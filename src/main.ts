@@ -27,6 +27,7 @@ const DEFAULTS: Settings = { workMin: 25, shortMin: 5, longMin: 15, longEvery: 4
 const STORE_KEY = "bartimer:settings";
 const APP_TITLE = "Pomodoro Timer";
 const SEG_COUNT = 20;
+const MS_PER_MIN = 60000;
 
 // VBT20 rainbow: the 20 segments interpolate through 4 anchor hues (red → yellow →
 // green → blue), which naturally produces the orange/cyan mid-tones seen on the real
@@ -158,7 +159,7 @@ function phaseDurationMs(phase: Phase): number {
   const min = phase === PHASE.SHORT ? settings.shortMin
     : phase === PHASE.LONG ? settings.longMin
     : settings.workMin;
-  return Math.max(1, min) * 60000;
+  return Math.max(1, min) * MS_PER_MIN;
 }
 const breakAfter = (completedWork: number): Phase =>
   completedWork % settings.longEvery === 0 ? PHASE.LONG : PHASE.SHORT;
@@ -239,8 +240,12 @@ function scheduleTick(): void {
   const delay = remaining % 1000 || 1000;
   timerId = setTimeout(scheduleTick, delay);
 }
+// 実行中は終了時刻からの逆算、停止中は保持した残り時間。
+function currentRemaining(): number {
+  return state.running ? state.endTime - Date.now() : state.remainingMs;
+}
 function tick(): void {
-  const remaining = state.running ? state.endTime - Date.now() : state.remainingMs;
+  const remaining = currentRemaining();
   if (remaining <= 0) { completePhase(); return; }
   renderTime(remaining);
   renderBar(remaining / state.totalMs);
@@ -293,7 +298,7 @@ function render(): void {
   const label = state.phase === PHASE.DONE ? "Done" : PHASE_LABEL[state.phase];
   phaseLabel.innerHTML = PHASE_ICON[state.phase] + `<span>${label}</span>`;
   setLabel.innerHTML = ICON.set + `<span>SET ${Math.min(state.currentSet, settings.totalSets)} / ${settings.totalSets}</span>`;
-  const remaining = state.running ? state.endTime - Date.now() : state.remainingMs;
+  const remaining = currentRemaining();
   renderTime(Math.max(0, remaining));
   renderBar(state.totalMs ? Math.max(0, remaining) / state.totalMs : 0);
   updateStartBtn();
@@ -306,6 +311,15 @@ function renderTime(ms: number): void {
   timeMm.textContent = mm;
   timeSs.textContent = ss;
   updateTitle(`${mm}:${ss}`);
+  updateBarAria(ms, `${mm}:${ss}`);
+}
+
+// Expose the countdown on the progressbar (remaining %, plus a human-readable valuetext).
+// Not a live region, so screen readers read it on focus rather than every second.
+function updateBarAria(ms: number, label: string): void {
+  const pct = state.totalMs ? Math.round(Math.max(0, Math.min(1, ms / state.totalMs)) * 100) : 0;
+  barEl.setAttribute("aria-valuenow", String(pct));
+  barEl.setAttribute("aria-valuetext", state.phase === PHASE.DONE ? "Complete" : `${label} remaining`);
 }
 
 function renderBar(ratio: number): void {
@@ -379,12 +393,15 @@ function toggleTheme(): void {
 }
 
 // ---------- Settings inputs ----------
+function fillInputs(values: Settings): void {
+  inputs.workMin.value = String(values.workMin);
+  inputs.shortMin.value = String(values.shortMin);
+  inputs.longMin.value = String(values.longMin);
+  inputs.longEvery.value = String(values.longEvery);
+  inputs.totalSets.value = String(values.totalSets);
+}
 function syncInputs(): void {
-  inputs.workMin.value = String(settings.workMin);
-  inputs.shortMin.value = String(settings.shortMin);
-  inputs.longMin.value = String(settings.longMin);
-  inputs.longEvery.value = String(settings.longEvery);
-  inputs.totalSets.value = String(settings.totalSets);
+  fillInputs(settings);
 }
 // Commit the edited inputs on explicit Save (no live apply), persist, and re-derive the
 // current phase's duration when idle. Close before announcing: the live region sits
@@ -407,11 +424,7 @@ function applySettings(): void {
 }
 // Restore only fills the inputs with defaults; nothing is committed until Save.
 function restoreDefaults(): void {
-  inputs.workMin.value = String(DEFAULTS.workMin);
-  inputs.shortMin.value = String(DEFAULTS.shortMin);
-  inputs.longMin.value = String(DEFAULTS.longMin);
-  inputs.longEvery.value = String(DEFAULTS.longEvery);
-  inputs.totalSets.value = String(DEFAULTS.totalSets);
+  fillInputs(DEFAULTS);
   announce("Restored defaults — press Save to apply");
 }
 
