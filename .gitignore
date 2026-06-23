@@ -6,5 +6,6 @@
 node_modules/
 dist/
 .vite/
+.pnpm-store/
 *.local
 pnpm-debug.log*
