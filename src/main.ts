@@ -96,6 +96,7 @@ const announcer = must("announcer");
 const themeToggle = must("theme-toggle");
 const themeIcon = must("theme-icon");
 const restoreBtn = must("restore");
+const saveBtn = must("save");
 const tipsOpenBtn = must("tips-open");
 const tipsCloseBtn = must("tips-close");
 const tipsDialog = must<HTMLDialogElement>("tips-dialog");
@@ -385,7 +386,10 @@ function syncInputs(): void {
   inputs.longEvery.value = String(settings.longEvery);
   inputs.totalSets.value = String(settings.totalSets);
 }
-function onInputChange(): void {
+// Commit the edited inputs on explicit Save (no live apply), persist, and re-derive the
+// current phase's duration when idle. Close before announcing: the live region sits
+// outside the dialog, so it's inert while the modal is open.
+function applySettings(): void {
   settings.workMin = clampInt(inputs.workMin.value, 1, 199, DEFAULTS.workMin);
   settings.shortMin = clampInt(inputs.shortMin.value, 1, 199, DEFAULTS.shortMin);
   settings.longMin = clampInt(inputs.longMin.value, 1, 199, DEFAULTS.longMin);
@@ -398,16 +402,17 @@ function onInputChange(): void {
     state.endTime = 0;
     render();
   }
+  settingsDialog.close();
+  announce("Saved");
 }
+// Restore only fills the inputs with defaults; nothing is committed until Save.
 function restoreDefaults(): void {
-  Object.assign(settings, {
-    workMin: DEFAULTS.workMin, shortMin: DEFAULTS.shortMin, longMin: DEFAULTS.longMin,
-    longEvery: DEFAULTS.longEvery, totalSets: DEFAULTS.totalSets,
-  });
-  syncInputs();
-  saveSettings();
-  startSession();
-  announce("Restored defaults");
+  inputs.workMin.value = String(DEFAULTS.workMin);
+  inputs.shortMin.value = String(DEFAULTS.shortMin);
+  inputs.longMin.value = String(DEFAULTS.longMin);
+  inputs.longEvery.value = String(DEFAULTS.longEvery);
+  inputs.totalSets.value = String(DEFAULTS.totalSets);
+  announce("Restored defaults — press Save to apply");
 }
 
 // ---------- Dialogs ----------
@@ -429,15 +434,15 @@ function wireEvents(): void {
   resetBtn.addEventListener("click", reset);
   skipBtn.addEventListener("click", skip);
   themeToggle.addEventListener("click", toggleTheme);
+  saveBtn.addEventListener("click", applySettings);
   restoreBtn.addEventListener("click", restoreDefaults);
   tipsOpenBtn.addEventListener("click", () => tipsDialog.showModal());
   tipsCloseBtn.addEventListener("click", () => tipsDialog.close());
-  settingsOpenBtn.addEventListener("click", () => settingsDialog.showModal());
+  settingsOpenBtn.addEventListener("click", () => { syncInputs(); settingsDialog.showModal(); });
   settingsCloseBtn.addEventListener("click", () => settingsDialog.close());
   wireDialogLightDismiss(tipsDialog);
   wireDialogLightDismiss(settingsDialog);
   darkMQ.addEventListener("change", applyTheme);
-  Object.values(inputs).forEach((input) => input.addEventListener("change", onInputChange));
 
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible" && state.running) {
@@ -451,7 +456,7 @@ function wireEvents(): void {
     const target = e.target;
     const tag = target instanceof HTMLElement ? target.tagName : "";
     if (/^(INPUT|TEXTAREA|SELECT|BUTTON|SUMMARY|A)$/.test(tag)) return;
-    if (e.key === " " || e.code === "Space") { e.preventDefault(); toggleStart(); }
+    if (e.key === " " || e.code === "Space" || e.key === "Enter") { e.preventDefault(); toggleStart(); }
     else if (e.key === "r" || e.key === "R") reset();
     else if (e.key === "s" || e.key === "S") skip();
   });
